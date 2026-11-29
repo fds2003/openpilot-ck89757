@@ -421,7 +421,10 @@ class CarrotPlanner:
     elif self.xState == XState.e2eStopped:
       if carstate.gasPressed:
         self.xState = XState.e2eCruise #XState.e2ePrepare
-      elif lead_detected and (radarstate.leadOne.dRel - stop_model_x) < 2.0:
+      elif lead_detected and (
+        (radarstate.leadOne.dRel - stop_model_x) < 2.0
+        or (not self.carrot_stay_stop and radarstate.leadOne.vLead > 1.0 and radarstate.leadOne.dRel > 3.0)
+      ):
         self.xState = XState.lead
       elif self.stopping_count == 0:
         if self.trafficState == TrafficState.green and not self.carrot_stay_stop and not carstate.leftBlinker and self.trafficLightDetectMode != 1:

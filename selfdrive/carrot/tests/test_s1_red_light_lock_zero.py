@@ -66,5 +66,36 @@ class TestS1RedLightLockZero:
                   src), "carrot_functions.py e2eStopped 分支缺少 S1 红灯停稳锁零修复行"
 
 
+def should_release_e2e_stopped_for_lead(lead_detected, d_rel, stop_model_x, v_lead, carrot_stay_stop):
+  """Check whether e2eStopped should transition to XState.lead when lead pulls away."""
+  if not lead_detected:
+    return False
+  if (d_rel - stop_model_x) < 2.0:
+    return True
+  return (not carrot_stay_stop) and v_lead > 1.0 and d_rel > 3.0
+
+
+class TestLeadStartReleaseFromE2eStopped:
+
+  def test_lead_pulls_away_beyond_stop_line_releases_e2e_stopped(self):
+    assert should_release_e2e_stopped_for_lead(
+      lead_detected=True, d_rel=8.5, stop_model_x=4.0, v_lead=1.5, carrot_stay_stop=False)
+
+  def test_stationary_lead_keeps_e2e_stopped(self):
+    assert not should_release_e2e_stopped_for_lead(
+      lead_detected=True, d_rel=8.5, stop_model_x=4.0, v_lead=0.1, carrot_stay_stop=False)
+
+  def test_stay_stop_blocks_auto_release(self):
+    assert not should_release_e2e_stopped_for_lead(
+      lead_detected=True, d_rel=8.5, stop_model_x=4.0, v_lead=2.0, carrot_stay_stop=True)
+
+  def test_source_e2e_stopped_checks_moving_lead(self):
+    with open(SRC, encoding="utf-8", errors="replace") as f:
+      src = f.read()
+    assert re.search(r"not self\.carrot_stay_stop.*leadOne\.vLead\s*>\s*1\.0", src), (
+      "carrot_functions.py e2eStopped must allow lead follow when moving lead pulls away!"
+    )
+
+
 if __name__ == "__main__":
   unittest.main()
