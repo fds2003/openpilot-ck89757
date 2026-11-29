@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-TDD Unit Test for Task 5: MPV 5.0s smooth lane change S-curve step in desire_helper.py
+TDD Unit Test: 0.5s lane change step (2.0 * DT_MDL) in desire_helper.py
 Verifies:
-1. LANE_CHANGE_STEP_CUSTO constant exists and equals 1.2 * DT_MDL (yielding approx 4.8~5.2s transition).
+1. LANE_CHANGE_STEP_CUSTO constant exists and equals 2.0 * DT_MDL (0.5s transition, aligned with custo-new).
 2. Lane line probability decay in laneChangeStarting uses LANE_CHANGE_STEP_CUSTO.
 """
 import os
@@ -17,8 +17,8 @@ class TestMpvSmoothLaneChange:
         with open(dh_path, "r", encoding="utf-8") as f:
             text = f.read()
 
-        # Check for MPV smooth lane change step
-        assert "LANE_CHANGE_STEP_CUSTO = 1.2 * DT_MDL" in text, "desire_helper.py MUST define LANE_CHANGE_STEP_CUSTO = 1.2 * DT_MDL for MPV 5.0s smooth transition!"
+        # Check for 0.5s lane change step (2.0 * DT_MDL)
+        assert "LANE_CHANGE_STEP_CUSTO = 2.0 * DT_MDL" in text, "desire_helper.py MUST define LANE_CHANGE_STEP_CUSTO = 2.0 * DT_MDL for 0.5s transition!"
         assert "self.lane_change_ll_prob - LANE_CHANGE_STEP_CUSTO" in text, "laneChangeStarting MUST decay lane_change_ll_prob using LANE_CHANGE_STEP_CUSTO!"
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ TurnDirection = log.Desire
 
 LANE_CHANGE_SPEED_MIN = 30 * CV.KPH_TO_MS
 LANE_CHANGE_TIME_MAX = 10.
-LANE_CHANGE_STEP_CUSTO = 1.2 * DT_MDL  # 库斯途 7座 MPV 5.0s 舒适平缓变道步进
+LANE_CHANGE_STEP_CUSTO = 2.0 * DT_MDL  # 0.5s 变道步进 (与标准/custo-new 一致)
 BLINKER_NONE = 0
 BLINKER_LEFT = 1
 BLINKER_RIGHT = 2
