@@ -349,6 +349,9 @@ CI=1 pytest -s tools/sim/tests/test_metadrive_bridge.py
      $env:PYTHONPATH="."; pytest --noconftest -o addopts="" -p no:cacheprovider <test_files>
      ```
 3. **Commit, Sync & On-Device Verification (comma 3 / 3X)**:
+   - **Device SSH Targets**:
+     - Home Wi-Fi ("回到家里"): `comma@192.168.3.243`
+     - In-Car Hotspot ("在车上"): `comma@192.168.43.182`
    - Keep commits scoped to the verified change and push to `origin/cp-custo-amap` (never commit untracked scratch artifacts such as `scan_report.json`).
    - When deploying modified files from Windows to C3 via `scp`, always strip CRLF (`sed -i 's/\r$//'`) and preserve `+x` permissions on launch/daemon scripts (`manager.py`, `timed.py`, `launch_*.sh`). Never restore stale `/data/safe_staging/finalized`.
    - After deploying to C3, run the corresponding `pytest` suite with `/usr/local/venv/bin/python -m pytest` on-device, restart the affected daemons (or trigger `SoftRestartTriggered = 1`), and verify via `SubMaster` that target processes stay `running=True` and expected IPC topics (`driverStateV2`, `driverMonitoringState`, `selfdriveState`, etc.) publish healthy values.
