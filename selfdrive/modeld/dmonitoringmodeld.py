@@ -91,7 +91,8 @@ def fill_driver_data(msg, model_output, ds_suffix):
   msg.leftBlinkProb = model_output[f'left_blink_prob_{ds_suffix}'][0, 0].item()
   msg.rightBlinkProb = model_output[f'right_blink_prob_{ds_suffix}'][0, 0].item()
   msg.sunglassesProb = model_output[f'sunglasses_prob_{ds_suffix}'][0, 0].item()
-  msg.phoneProb = model_output[f'using_phone_prob_{ds_suffix}'][0, 0].item()
+  if hasattr(msg, 'phoneProb'):
+    msg.phoneProb = model_output[f'using_phone_prob_{ds_suffix}'][0, 0].item()
 
 def get_driverstate_packet(model_output, frame_id: int, location_ts: int, exec_time: float, gpu_exec_time: float):
   msg = messaging.new_message('driverStateV2', valid=True)
@@ -160,5 +161,5 @@ if __name__ == "__main__":
   except KeyboardInterrupt:
     cloudlog.warning(f"child {PROCESS_NAME} got SIGINT")
   except Exception:
-    sentry.capture_exception()
+    cloudlog.exception(f"child {PROCESS_NAME} crashed")
     raise

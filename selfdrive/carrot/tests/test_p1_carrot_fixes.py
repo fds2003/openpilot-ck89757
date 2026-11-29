@@ -335,5 +335,50 @@ class TestUdpAllowedIpsSafeFallback(unittest.TestCase):
     self.assertTrue(obj._udp_trusted(("192.168.8.100", 7706)))
 
 
+class TestDmonitoringFillDriverDataCompat(unittest.TestCase):
+
+  def test_fill_driver_data_skips_missing_phone_prob_and_no_undefined_sentry(self):
+    class _StrictDriverData:
+      _fields = {
+        "faceOrientation", "faceOrientationStd", "facePosition", "facePositionStd",
+        "faceProb", "leftEyeProb", "rightEyeProb", "leftBlinkProb", "rightBlinkProb",
+        "sunglassesProb",
+      }
+
+      def __setattr__(self, name, value):
+        if name not in self._fields:
+          raise AttributeError(f"struct has no such member; name = {name}")
+        super().__setattr__(name, value)
+
+    class _Arr:
+      def __init__(self, vals):
+        self._vals = vals
+      def __getitem__(self, idx):
+        return _Arr(self._vals[idx[1]] if isinstance(idx, tuple) else self._vals[idx])
+      def tolist(self):
+        return list(self._vals)
+      def item(self):
+        return float(self._vals[0] if isinstance(self._vals, list) else self._vals)
+
+    fn = _extract_function("selfdrive/modeld/dmonitoringmodeld.py", "fill_driver_data")
+    model_out = {
+      "face_descs_lhd": _Arr([0.1, 0.2, 0.3, 0.4, 0.5]),
+      "face_descs_lhd_std": _Arr([0.01, 0.02, 0.03, 0.04, 0.05]),
+      "face_prob_lhd": _Arr([0.9]),
+      "left_eye_prob_lhd": _Arr([0.8]),
+      "right_eye_prob_lhd": _Arr([0.8]),
+      "left_blink_prob_lhd": _Arr([0.1]),
+      "right_blink_prob_lhd": _Arr([0.1]),
+      "sunglasses_prob_lhd": _Arr([0.0]),
+      "using_phone_prob_lhd": _Arr([0.0]),
+    }
+    msg = _StrictDriverData()
+    fn(msg, model_out, "lhd")
+    self.assertAlmostEqual(msg.faceProb, 0.9)
+
+    src = _read_source("selfdrive/modeld/dmonitoringmodeld.py")
+    self.assertNotIn("\n    sentry.capture_exception()", src)
+
+
 if __name__ == "__main__":
   unittest.main()
