@@ -333,3 +333,22 @@ CI=1 pytest -s tools/sim/tests/test_metadrive_bridge.py
 - **Virtual Display & Audio**: Graphical and audio tests must source `selfdrive/test/setup_xvfb.sh` (`Xvfb :99` at 2160x1080) and `selfdrive/test/setup_vsound.sh` (virtual PulseAudio null sink).
 - **Panda Safety Emulation (`libsafety`)**: `opendbc/safety/tests/libsafety/libsafety_py.py` wraps compiled panda safety C code in a CFFI interface, allowing validation of vehicle safety limits without physical hardware.
 - **Process Replay Reference Commit**: `selfdrive/test/process_replay/ref_commit` anchors the regression baseline. Any deliberate algorithmic change requiring baseline updates must be verified with a full, unfiltered replay run via `--update-refs`.
+
+---
+
+## Development & Deployment Workflow (Mandatory)
+
+1. **Root-Cause & Plan First**:
+   - Never patch symptoms blindly. When diagnosing an on-device issue, inspect live IPC messages (`SubMaster`), `/data/log/swaglog.*`, device `Params`/`UnifiedParams`, and source code together to isolate the exact root cause.
+   - Present the root cause and concrete modification plan for user confirmation before editing production files.
+2. **Strict TDD Discipline (Red -> Green -> Verify)**:
+   - Every bug fix, behavioral adjustment, or parameter/schema adaptation MUST have an automated unit or contract test under `selfdrive/carrot/tests/` (or the module's `tests/`).
+   - Write or update the test first and observe it fail (**Red**) against the old behavior before changing production code, then verify **Green** after the edit. Never commit production behavior changes with only syntax checks.
+   - On Windows workstations (where root `conftest.py` requires Linux `openpilot` symlinks), run isolated Python unit tests via:
+     ```powershell
+     $env:PYTHONPATH="."; pytest --noconftest -o addopts="" -p no:cacheprovider <test_files>
+     ```
+3. **Commit, Sync & On-Device Verification (comma 3 / 3X)**:
+   - Keep commits scoped to the verified change and push to `origin/cp-custo-amap` (never commit untracked scratch artifacts such as `scan_report.json`).
+   - When deploying modified files from Windows to C3 via `scp`, always strip CRLF (`sed -i 's/\r$//'`) and preserve `+x` permissions on launch/daemon scripts (`manager.py`, `timed.py`, `launch_*.sh`). Never restore stale `/data/safe_staging/finalized`.
+   - After deploying to C3, run the corresponding `pytest` suite with `/usr/local/venv/bin/python -m pytest` on-device, restart the affected daemons (or trigger `SoftRestartTriggered = 1`), and verify via `SubMaster` that target processes stay `running=True` and expected IPC topics (`driverStateV2`, `driverMonitoringState`, `selfdriveState`, etc.) publish healthy values.
