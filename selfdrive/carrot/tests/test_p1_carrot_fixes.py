@@ -342,8 +342,10 @@ class TestDmonitoringFillDriverDataCompat(unittest.TestCase):
       _fields = {
         "faceOrientation", "faceOrientationStd", "facePosition", "facePositionStd",
         "faceProb", "leftEyeProb", "rightEyeProb", "leftBlinkProb", "rightBlinkProb",
-        "sunglassesProb",
+        "sunglassesProb", "readyProb", "notReadyProb",
       }
+      readyProb = []
+      notReadyProb = []
 
       def __setattr__(self, name, value):
         if name not in self._fields:
@@ -375,6 +377,8 @@ class TestDmonitoringFillDriverDataCompat(unittest.TestCase):
     msg = _StrictDriverData()
     fn(msg, model_out, "lhd")
     self.assertAlmostEqual(msg.faceProb, 0.9)
+    self.assertEqual(list(msg.readyProb), [0.0, 0.0, 0.0, 0.0])
+    self.assertEqual(list(msg.notReadyProb), [0.0, 0.0])
 
     src = _read_source("selfdrive/modeld/dmonitoringmodeld.py")
     self.assertNotIn("\n    sentry.capture_exception()", src)

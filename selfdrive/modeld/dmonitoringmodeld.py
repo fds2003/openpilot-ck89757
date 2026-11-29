@@ -93,6 +93,10 @@ def fill_driver_data(msg, model_output, ds_suffix):
   msg.sunglassesProb = model_output[f'sunglasses_prob_{ds_suffix}'][0, 0].item()
   if hasattr(msg, 'phoneProb'):
     msg.phoneProb = model_output[f'using_phone_prob_{ds_suffix}'][0, 0].item()
+  if hasattr(msg, 'readyProb'):
+    msg.readyProb = [0.0, 0.0, 0.0, 0.0]
+  if hasattr(msg, 'notReadyProb'):
+    msg.notReadyProb = [0.0, 0.0]
 
 def get_driverstate_packet(model_output, frame_id: int, location_ts: int, exec_time: float, gpu_exec_time: float):
   msg = messaging.new_message('driverStateV2', valid=True)
