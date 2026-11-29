@@ -161,7 +161,7 @@ class VCruiseCarrot:
     self.long_pressed = False
     self.button_cnt = 0
     self.button_prev = ButtonType.unknown
-    self.button_long_time = 40
+    self.button_long_time = CRUISE_LONG_PRESS
 
     self.is_metric = True
 
@@ -401,18 +401,19 @@ class VCruiseCarrot:
       ]:
         self.button_cnt = 1
         self.button_prev = bt
-        self.button_long_time = 40 if bt in [ButtonType.accelCruise, ButtonType.decelCruise] else 70
+        self.button_long_time = CRUISE_LONG_PRESS if bt in [ButtonType.accelCruise, ButtonType.decelCruise] else 70
 
       elif not b.pressed and self.button_cnt > 0 and bt == self.button_prev:
         if bt == ButtonType.cancel:
           button_type = bt
         elif not self.long_pressed:
+          base_kph = round(button_kph, 1) if is_metric else button_kph
           if bt == ButtonType.accelCruise:
             unit = SPEED_UP_UNIT if is_metric else SPEED_UP_UNIT * CV.MPH_TO_KPH
-            button_kph = math.ceil((button_kph + 0.01) / unit) * unit
+            button_kph = math.ceil((base_kph + 0.01) / unit) * unit
           elif bt == ButtonType.decelCruise:
             unit = SPEED_DOWN_UNIT if is_metric else SPEED_DOWN_UNIT * CV.MPH_TO_KPH
-            button_kph = math.floor((button_kph - 0.01) / unit) * unit
+            button_kph = math.floor((base_kph - 0.01) / unit) * unit
           button_type = bt
         self.long_pressed = False
         self.button_cnt = 0
@@ -426,11 +427,12 @@ class VCruiseCarrot:
       #  button_type = bt
       #  self.button_cnt = 0
       if bt in [ButtonType.accelCruise, ButtonType.decelCruise]:
-        mod = button_kph % V_CRUISE_DELTA
+        base_kph = round(button_kph, 1) if is_metric else button_kph
+        mod = base_kph % V_CRUISE_DELTA
         if bt == ButtonType.accelCruise:
-          button_kph += V_CRUISE_DELTA - mod
+          button_kph = base_kph + (V_CRUISE_DELTA - mod)
         else:
-          button_kph -= V_CRUISE_DELTA - (-mod % V_CRUISE_DELTA)
+          button_kph = base_kph - (V_CRUISE_DELTA - (-mod % V_CRUISE_DELTA))
         button_type = bt
         self.button_cnt %= self.button_long_time
       else: #if bt in [ButtonType.gapAdjustCruise, ButtonType.lfaButton]:
