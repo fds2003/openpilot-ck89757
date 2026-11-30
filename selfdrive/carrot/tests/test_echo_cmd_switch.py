@@ -42,7 +42,3 @@ class TestEchoCmdSwitchRegistered:
       entry = next((x for x in d["params"] if x["name"] == KEY), None)
       assert entry is not None
       assert entry.get("default") == 0, "设置清单默认必须为 0（关闭）"
-
-
-if __name__ == "__main__":
-  unittest.main()

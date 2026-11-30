@@ -36,7 +36,3 @@ class TestNoStdoutPrint(unittest.TestCase):
   def test_cloudlog_imported(self):
     src = DESIRE_HELPER.read_text()
     self.assertIn("from openpilot.common.swaglog import cloudlog", src)
-
-
-if __name__ == "__main__":
-  unittest.main()

@@ -113,7 +113,3 @@ class TestDesireHelperTtcAbortExclusive(unittest.TestCase):
       len(found_abort_if.orelse) == 1 and isinstance(found_abort_if.orelse[0], ast.If),
       "if abort: must chain with elif lane_change_prob < 0.02 ... so abort is not overwritten in the same frame!",
     )
-
-
-if __name__ == "__main__":
-  unittest.main()

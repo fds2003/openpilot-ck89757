@@ -20,6 +20,3 @@ class TestMpvSmoothLaneChange:
         # Check for 0.5s lane change step (2.0 * DT_MDL)
         assert "LANE_CHANGE_STEP_CUSTO = 2.0 * DT_MDL" in text, "desire_helper.py MUST define LANE_CHANGE_STEP_CUSTO = 2.0 * DT_MDL for 0.5s transition!"
         assert "self.lane_change_ll_prob - LANE_CHANGE_STEP_CUSTO" in text, "laneChangeStarting MUST decay lane_change_ll_prob using LANE_CHANGE_STEP_CUSTO!"
-
-if __name__ == "__main__":
-    unittest.main()

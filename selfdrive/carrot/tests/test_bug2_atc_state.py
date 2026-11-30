@@ -60,7 +60,3 @@ class TestBug2AtcState:
       src = f.read()
     assert '"laneChangeFinishing" in atc_type' in src, "amap_navi.py 缺少 atcType→atc_state 派生（BUG-2 回退）"
     assert 'msg["atc_state"] = 3' in src, "amap_navi.py 缺少 finishing→3 派生分支"
-
-
-if __name__ == "__main__":
-  unittest.main()

@@ -340,7 +340,3 @@ class TestQ4TurnTypeMapSingleSource:
     self.carrot_serv.CarrotServ._update_tbt(serv)
     assert serv.xTurnInfo == 7, "14 -> uturn xTurnInfo 7"
     assert serv.xTurnInfoNext == 8, "201 -> arrive xTurnInfo 8"
-
-
-if __name__ == "__main__":
-  unittest.main()

@@ -401,7 +401,7 @@ class CarrotMan:
           struct.pack('256s', iface)
         )[20:24]
         return socket.inet_ntoa(ip)
-    except (OSError, Exception):
+    except Exception:
       return None
 
   def get_local_ip(self):

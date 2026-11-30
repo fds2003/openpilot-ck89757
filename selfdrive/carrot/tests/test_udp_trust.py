@@ -82,7 +82,3 @@ class TestWiring:
         text = read("selfdrive/carrot/carrot_man.py")
         assert "udp_trust" in text
         assert "CarrotUdpAllowedIps" in text
-
-
-if __name__ == "__main__":
-    unittest.main()

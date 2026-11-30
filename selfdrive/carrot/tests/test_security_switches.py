@@ -63,6 +63,3 @@ class TestSecuritySwitches:
     params_on = MockParams({"CarrotRemoteDebug": 1})
     addr_on = "tcp://*:7710" if params_on.get_bool("CarrotRemoteDebug") else "tcp://127.0.0.1:7710"
     assert addr_on == "tcp://*:7710"
-
-if __name__ == "__main__":
-  unittest.main()

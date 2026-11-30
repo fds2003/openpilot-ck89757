@@ -63,7 +63,3 @@ class TestTrafficLightFusion(unittest.TestCase):
                          vision_state=LIGHT_GREEN, vision_conf=0.85, vision_alive=True),
       LIGHT_GREEN,
     )
-
-
-if __name__ == "__main__":
-  unittest.main()

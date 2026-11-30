@@ -95,7 +95,3 @@ class TestLeadStartReleaseFromE2eStopped:
     assert re.search(r"not self\.carrot_stay_stop.*leadOne\.vLead\s*>\s*1\.0", src), (
       "carrot_functions.py e2eStopped must allow lead follow when moving lead pulls away!"
     )
-
-
-if __name__ == "__main__":
-  unittest.main()

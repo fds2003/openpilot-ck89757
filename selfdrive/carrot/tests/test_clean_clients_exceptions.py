@@ -33,7 +33,3 @@ class TestCleanClientsExceptionNarrowing(unittest.TestCase):
   def test_fallback_logs_with_traceback(self):
     self.assertIn("cloudlog.exception", self.body,
                   "P2-2: 兜底必须 cloudlog.exception 带栈追踪，不得无声吞掉")
-
-
-if __name__ == "__main__":
-  unittest.main()

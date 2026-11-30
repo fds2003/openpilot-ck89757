@@ -131,6 +131,3 @@ class TestF18FrontRearCopyPaste:
           decel_priority=True
         )
         assert delta_v <= 0.0
-
-if __name__ == "__main__":
-    unittest.main()

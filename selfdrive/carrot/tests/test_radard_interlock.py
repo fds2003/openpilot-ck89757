@@ -65,6 +65,3 @@ class TestRadardInterlock:
       assert is_overpass
     except Exception as e:
       pytest.fail(f"md 为 None 时抛出未捕获异常: {e}")
-
-if __name__ == "__main__":
-  unittest.main()

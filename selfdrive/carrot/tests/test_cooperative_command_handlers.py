@@ -86,6 +86,3 @@ class TestCooperativeCommandHandlers:
         # Negative (< 0)
         serv.command_handlers["SPEED_LIMIT"]("-10")
         assert serv.nRoadLimitSpeed == 80
-
-if __name__ == "__main__":
-    unittest.main()

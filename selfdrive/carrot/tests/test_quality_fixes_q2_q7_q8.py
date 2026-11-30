@@ -228,7 +228,3 @@ class TestQ2MessageRefactor:
     amap = self.amap_navi
     for meth in ("_build_base_fields", "_apply_cruise_state"):
       assert callable(getattr(amap.AmapNaviServ, meth, None)), f"Q-2 RED: 应存在 AmapNaviServ.{meth} 辅助方法"
-
-
-if __name__ == "__main__":
-  unittest.main()

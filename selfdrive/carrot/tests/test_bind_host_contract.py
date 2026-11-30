@@ -53,7 +53,3 @@ class TestCarrotBindHost:
         assert "host = '127.0.0.1'" in man
         assert 'bind(("0.0.0.0", 7710))' not in man
         assert "self.bind_host" in amap
-
-
-if __name__ == "__main__":
-    unittest.main()

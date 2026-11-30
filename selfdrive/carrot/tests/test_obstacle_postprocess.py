@@ -73,7 +73,3 @@ class TestObstaclePostprocess(unittest.TestCase):
     self.assertAlmostEqual(d.x1, 0.525, places=2)
     self.assertAlmostEqual(d.x2, 0.725, places=2)
     self.assertAlmostEqual(d.y2, 0.725, places=2)
-
-
-if __name__ == "__main__":
-  unittest.main()

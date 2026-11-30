@@ -44,6 +44,3 @@ class TestCerealCustomSchema:
         body = amap_block.group(1)
         offsets = [int(m) for m in re.findall(r"@(\d+)", body)]
         assert offsets == list(range(17)), f"Offsets in AmapNavi must be contiguous 0..16, got {offsets}"
-
-if __name__ == "__main__":
-    unittest.main()

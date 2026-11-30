@@ -38,6 +38,3 @@ class TestCustinSpecsAndInterface:
         # Check for dedicated branch
         assert "candidate == CAR.HYUNDAI_CUSTIN_1ST_GEN" in text, "interface.py MUST contain explicit candidate == CAR.HYUNDAI_CUSTIN_1ST_GEN override branch!"
         assert "ret.steerActuatorDelay = 0.15" in text, "Custin 2.0T MUST set steerActuatorDelay = 0.15 for 3.055m wheelbase lead lag!"
-
-if __name__ == "__main__":
-    unittest.main()

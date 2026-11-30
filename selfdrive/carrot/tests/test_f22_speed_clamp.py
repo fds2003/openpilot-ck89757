@@ -41,6 +41,3 @@ class TestF22SpeedLimitClamp:
         assert m is not None
         body = m.group(0)
         assert re.search(r"speed_kph\s*<\s*0\s+or\s+speed_kph\s*>\s*160", body)
-
-if __name__ == "__main__":
-    unittest.main()

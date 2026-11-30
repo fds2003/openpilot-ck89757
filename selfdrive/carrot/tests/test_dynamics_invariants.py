@@ -66,6 +66,3 @@ class TestDynamicsInvariants:
     for step, accel in enumerate(accel_history):
       assert accel <= -0.65, f"在第 {step} 步制动力减弱至 {accel} m/s²，存在溜车隐患！"
       assert accel >= -1.2, f"在第 {step} 步制动力超限！"
-
-if __name__ == "__main__":
-  unittest.main()

@@ -321,7 +321,3 @@ class TestQ1ReadPathLockSnapshot:
     snap_src = inspect.getsource(amap.AmapNaviServ._shared_snapshot)
     # 快照临界区内只允许读 self.shared_data 字段并 return，不得再 with self._lock
     assert snap_src.count("with self._lock:") == 1, "Q-1: _shared_snapshot 应恰好一段锁临界区（无嵌套）"
-
-
-if __name__ == "__main__":
-  unittest.main()

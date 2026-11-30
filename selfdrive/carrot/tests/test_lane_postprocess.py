@@ -114,7 +114,3 @@ class TestSelectLaneTypes:
         result = select_lane_types([make_det(0, cx=10), make_det(1, cx=40)])
         assert result.left_found
         assert not result.left_solid
-
-
-if __name__ == "__main__":
-    unittest.main()

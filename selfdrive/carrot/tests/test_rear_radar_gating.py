@@ -104,7 +104,3 @@ class TestRearSensorNeverSeenFallback:
     block, audio = evaluate_rear_gate(False, 0.0, 1, True, rear_sensor_seen=False)
     assert block
     assert not audio
-
-
-if __name__ == "__main__":
-  unittest.main()

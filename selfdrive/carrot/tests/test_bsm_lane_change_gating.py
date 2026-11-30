@@ -40,7 +40,3 @@ class TestBsmLaneChangeGating:
     # 方向未知（NONE）或双闪（BOTH）时不阻断，避免误伤
     assert not evaluate_bsm_gate(True, True, BLINKER_NONE)
     assert not evaluate_bsm_gate(True, True, BLINKER_BOTH)
-
-
-if __name__ == "__main__":
-  unittest.main()

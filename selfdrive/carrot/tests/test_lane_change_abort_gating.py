@@ -110,7 +110,3 @@ class TestAbortNeverSeenFallback:
     # 驾驶员路径始终宽松：传感器失效/未上线不阻断
     assert not evaluate_lane_change_abort(True, True, 0.0, 1, rear_sensor_seen=False)
     assert not evaluate_lane_change_abort(True, False, 0.0, 1, rear_sensor_seen=True)
-
-
-if __name__ == "__main__":
-  unittest.main()

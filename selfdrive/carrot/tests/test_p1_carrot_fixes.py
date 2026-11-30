@@ -389,7 +389,3 @@ class TestDmonitoringFillDriverDataCompat(unittest.TestCase):
 
     src = _read_source("selfdrive/modeld/dmonitoringmodeld.py")
     self.assertNotIn("\n    sentry.capture_exception()", src)
-
-
-if __name__ == "__main__":
-  unittest.main()

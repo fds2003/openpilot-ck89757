@@ -60,7 +60,3 @@ class TestOP06StoppingBranchDecay:
     text = _read(LONCTRL)
     m = re.search(r"output_accel\s*=\s*max\(stopAccel,\s*self\.last_output_accel\s*-\s*_J_STOP\)", text)
     assert m is not None
-
-
-if __name__ == "__main__":
-  unittest.main()

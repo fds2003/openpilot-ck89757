@@ -71,7 +71,3 @@ class TestWiring:
     def test_carrot_man_applies_bridge_state(self):
         text = read("selfdrive/carrot/carrot_man.py")
         assert "bridge_state_allowed" in text
-
-
-if __name__ == "__main__":
-    unittest.main()

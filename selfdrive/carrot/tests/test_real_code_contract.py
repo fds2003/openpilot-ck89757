@@ -79,7 +79,3 @@ class TestRealCodeContract:
         serv = _run("0")
         assert serv.nRoadLimitSpeed == 0
         assert serv.nRoadLimitSpeed_last == 0
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -181,7 +181,3 @@ class TestCruiseButtonStability(unittest.TestCase):
       kph, out_bt, long_p = vc._prepare_buttons(types.SimpleNamespace(buttonEvents=[]), kph)
     self.assertTrue(long_p)
     self.assertEqual(kph, 80, "69.999 (~70) long-press accel should step to 80, not stall at 70")
-
-
-if __name__ == "__main__":
-  unittest.main()

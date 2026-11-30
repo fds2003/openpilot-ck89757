@@ -144,7 +144,3 @@ class TestC3CooperativeModifications:
 
     # Verify immediate driver override audio exists
     assert "self.lane_change_audio(True, 4, 0)" in dh_text, "Driver override MUST immediately trigger exit audio!"
-
-
-if __name__ == "__main__":
-  unittest.main()

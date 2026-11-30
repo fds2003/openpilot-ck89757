@@ -58,7 +58,3 @@ class TestBuildInstaller(unittest.TestCase):
       self.assertIn(target_url.encode("utf-8") + b"\x00", out)
       self.assertIn(f"git checkout {branch}\x00".encode("utf-8"), out)
       self.assertIn(f"git reset --hard origin/{branch}\x00".encode("utf-8"), out)
-
-
-if __name__ == "__main__":
-  unittest.main()

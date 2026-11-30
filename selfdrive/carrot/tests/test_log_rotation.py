@@ -94,6 +94,3 @@ class TestLogRotation:
     assert not os.path.exists(created_files[1]), "次老的文件 file_1 必须被淘汰！"
     # 最新的 file_4 必须存活
     assert os.path.exists(created_files[4]), "最新的文件 file_4 必须完好保存！"
-
-if __name__ == "__main__":
-  unittest.main()

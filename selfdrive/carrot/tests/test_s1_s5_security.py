@@ -117,7 +117,3 @@ class TestS5CarrotManUdpBinds:
   def test_udp_source_whitelist(self):
     text = _read(CARROT_MAN)
     assert "_udp_trusted" in text, "S-5 GREEN: source-IP whitelist expected"
-
-
-if __name__ == "__main__":
-  unittest.main()

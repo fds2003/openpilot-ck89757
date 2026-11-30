@@ -49,7 +49,3 @@ class TestCustinParamBaseline(unittest.TestCase):
     self.assertEqual(mismatch, {},
                      "库斯途标定种子值被改动（如有意调整请同步更新本基线测试）:\n"
                      + "\n".join(f"{k}: 现值={got} 期望={exp}" for k, (got, exp) in mismatch.items()))
-
-
-if __name__ == "__main__":
-  unittest.main()

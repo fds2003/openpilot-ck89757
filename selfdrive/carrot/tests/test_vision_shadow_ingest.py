@@ -68,7 +68,3 @@ class TestVisionShadowIngest(unittest.TestCase):
     text = AMAP_NAVI.read_text(encoding="utf-8")
     self.assertIn("apply_lane_shadow_payload", text)
     self.assertIn("reset_lane_shadow", text)
-
-
-if __name__ == "__main__":
-  unittest.main()

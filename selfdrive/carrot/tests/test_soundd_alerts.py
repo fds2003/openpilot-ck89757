@@ -52,7 +52,3 @@ class TestSounddAlertLoops(unittest.TestCase):
     for name in sorted(INFINITE_SAFETY_ALERTS):
       self.assertIn(name, loops, f"Missing safety alert in sound_list: {name}")
       self.assertIsNone(loops[name], f"{name} must remain infinite (None)")
-
-
-if __name__ == "__main__":
-  unittest.main()

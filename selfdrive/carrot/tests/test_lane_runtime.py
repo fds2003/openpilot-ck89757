@@ -69,7 +69,3 @@ class TestDependencyContract:
         assert "inter_op_num_threads = 1" in text
         assert "VISION_STREAM_ROAD, True" in text
         assert "LANE_RUNNER_HZ" in text
-
-
-if __name__ == "__main__":
-    unittest.main()

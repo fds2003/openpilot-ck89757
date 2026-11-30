@@ -60,6 +60,3 @@ class TestF20ExpModeGating:
         guarded_exit  = len(re.findall(r"if\s+sm\['selfdriveState'\]\.experimentalMode\s*:\s*\n\s*self\.sys_params\.put_bool_nonblocking\(\s*[\"']ExperimentalMode[\"']\s*,\s*False\s*\)", text))
         assert guarded_enter >= 1, "Enter-branch gated put not found"
         assert guarded_exit >= 1, "Exit-branch gated put not found"
-
-if __name__ == "__main__":
-    unittest.main()

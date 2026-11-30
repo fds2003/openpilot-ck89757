@@ -45,7 +45,3 @@ class TestCancelPriority:
     line = self.src[line_start:cancel_pos]
     assert "if " in line, "CANCEL 消费分支应为独立 if 判断"
     assert "elif" not in line, "CANCEL 消费分支不得挂在 elif 链上"
-
-
-if __name__ == "__main__":
-  unittest.main()

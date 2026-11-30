@@ -46,7 +46,3 @@ class TestInputTensor:
         assert abs(float(tensor[0, 0].mean()) - 1.0) < 10 ** -5
         assert abs(float(tensor[0, 1].mean()) - 0.0) < 10 ** -5
         assert abs(float(tensor[0, 2].mean()) - 0.0) < 10 ** -5
-
-
-if __name__ == "__main__":
-    unittest.main()

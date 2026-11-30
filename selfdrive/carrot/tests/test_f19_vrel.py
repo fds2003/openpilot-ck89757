@@ -42,6 +42,3 @@ class TestF19VRelConvention(unittest.TestCase):
           text = f.read()
         # The correct expression is lead_v = max(0.0, v_ego + float(radarstate.leadOne.vRel))
         assert re.search(r"lead_v\s*=\s*max\(0\.0,\s*v_ego\s*\+\s*float\(radarstate\.leadOne\.vRel\)\)", text)
-
-if __name__ == "__main__":
-    unittest.main()

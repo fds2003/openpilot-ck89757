@@ -70,7 +70,3 @@ class TestWiring:
     def test_carrot_man_updates_hu_alive(self):
         text = read("selfdrive/carrot/carrot_man.py")
         assert "hu_alive(" in text
-
-
-if __name__ == "__main__":
-    unittest.main()

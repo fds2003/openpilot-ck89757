@@ -39,6 +39,3 @@ class TestF21PrintToCloudlog:
     """The showDebugLog gate MUST remain (F-21 must not cancel the switch)."""
     text = read()
     assert re.search(r"if \(self\.showDebugLog & 1\) > 0:", text)
-
-if __name__ == "__main__":
-    unittest.main()

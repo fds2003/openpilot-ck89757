@@ -118,7 +118,3 @@ class TestLogMonitor(unittest.TestCase):
     with open(carrot_man, encoding="utf-8") as f:
       text = f.read()
     self.assertIn("start_log_http_server", text)
-
-
-if __name__ == "__main__":
-  unittest.main()

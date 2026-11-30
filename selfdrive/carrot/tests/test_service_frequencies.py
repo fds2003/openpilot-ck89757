@@ -42,7 +42,3 @@ class TestCooperativeServiceFrequencies:
     for name in ("amapNavi", "carrotMan"):
       assert services._services[name][1] == services.SERVICE_LIST[name].frequency, f"{name} SERVICE_LIST 与 _services 不一致"
       assert services.SERVICE_LIST[name].frequency > 0., f"{name} 频率为 0 会让 sm.alive 恒真"
-
-
-if __name__ == "__main__":
-  unittest.main()

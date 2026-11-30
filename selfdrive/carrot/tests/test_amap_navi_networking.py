@@ -48,7 +48,3 @@ class TestAmapNaviNetworking:
     assert active_count == 0, "Stale client must be evicted!"
     assert not serv.client_active["192.168.3.165"], "Stale client must be marked inactive!"
     assert "192.168.3.165" not in serv.clients
-
-
-if __name__ == "__main__":
-  unittest.main()

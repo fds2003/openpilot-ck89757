@@ -39,7 +39,3 @@ class TestLanePayload:
         assert payload["obs_right"] == 1
         assert payload["obs_dist"] == 8.5
         assert payload["obs_cls"] == "motorcycle"
-
-
-if __name__ == "__main__":
-    unittest.main()

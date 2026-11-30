@@ -432,6 +432,7 @@ class AmapNaviServ:
 
     self.app_addr = None
     self.app_port = 4212
+    self.app_ip_ts = 0.0  # P3-4: 显式声明（发现探针写入，cooperative hu_alive 读取）
 
     threading.Thread(target=self.navi_broadcast_info).start()
     # TODO(19号Q-9): 旧 navi_comm_thread 已由 start_navi_comm() 拆出的多线程（_udp_recv_thread/_data_deal_thread/_lane_recv_thread 等）取代；重新启用需重新实现 navi_comm_thread
@@ -1426,8 +1427,6 @@ class AmapNaviServ:
 
           # 通讯时间检查
           now = time.time()
-          last_dis_timems = old_info.get("dis_timems", None)
-          last_seen = old_info.get("last_seen", None)
     except Exception as e:
       cloudlog.info(f"Process json 'resp' error: {e}")
       cloudlog.debug(f"{json_obj!r}")
@@ -1613,77 +1612,6 @@ class AmapNaviServ:
 
     return risk
 
-  '''
-  def is_side_object_risky_debug(self,
-                                 drel_mm,
-                                 vrel_mps,
-                                 v_ego_mps,
-                                 time_horizon=3.0,
-                                 min_drel_scale=1.0,
-                                 tag="SIDE"):
-    """
-    带完整调试信息的侧向风险评估
-    """
-
-    cloudlog.info("\n==============================")
-    cloudlog.info(f"[{tag}] is_side_object_risky")
-
-    # ---------- 基础输入 ----------
-    cloudlog.info(f"input drel_mm   : {drel_mm}")
-    cloudlog.info(f"input vrel_mps  : {vrel_mps}")
-    cloudlog.info(f"input v_ego_mps : {v_ego_mps}")
-
-    if drel_mm is None or vrel_mps is None or v_ego_mps is None:
-      cloudlog.info("invalid input -> risk = False")
-      return False
-
-    # ---------- 距离 ----------
-    drel_m = drel_mm / 1000.0
-    drel_abs = abs(drel_m)
-
-    cloudlog.info(f"drel_m (signed) : {drel_m:.2f} m")
-    cloudlog.info(f"drel_abs        : {drel_abs:.2f} m")
-
-    # ---------- 速度 ----------
-    v_other = v_ego_mps + vrel_mps
-    cloudlog.info(f"v_other_mps     : {v_other:.2f} m/s")
-
-    # ---------- 前 / 后 ----------
-    if drel_mm > 0:
-      pos = "FRONT"
-      closing_speed = max(v_ego_mps - v_other, 0.0)
-      danger_dist = max(v_ego_mps * min_drel_scale, 10)
-    else:
-      pos = "REAR"
-      closing_speed = max(v_other - v_ego_mps, 0.0)
-      danger_dist = max(v_ego_mps * min_drel_scale, 15)
-
-    cloudlog.info(f"position        : {pos}")
-    cloudlog.info(f"closing_speed   : {closing_speed:.2f} m/s")
-    cloudlog.info(f"danger_dist     : {danger_dist:.2f} m")
-
-    # ---------- 未来预测 ----------
-    horizon = time_horizon * 3.0
-    future_dist = drel_abs - closing_speed * horizon
-
-    cloudlog.info(f"time_horizon    : {time_horizon:.2f} s")
-    cloudlog.info(f"horizon_factor  : {horizon:.2f}")
-    cloudlog.info(f"future_dist     : {future_dist:.2f} m")
-
-    # ---------- 判定 ----------
-    cond_future = future_dist < danger_dist
-    cond_now = drel_abs < danger_dist
-
-    cloudlog.info(f"cond_future     : {cond_future}")
-    cloudlog.info(f"cond_now        : {cond_now}")
-
-    risk = cond_future or cond_now
-
-    cloudlog.info(f"FINAL RISK   : {risk}")
-    cloudlog.info("==============================")
-
-    return risk
-  '''
 
   def camera_data_timeout(self, ip, info):
     now = time.time()
@@ -2329,7 +2257,7 @@ class AmapNaviServ:
           struct.pack('256s', iface)
         )[20:24]
         return socket.inet_ntoa(ip)
-    except (OSError, Exception):
+    except Exception:
       return None
 
   def navi_get_local_ip(self):

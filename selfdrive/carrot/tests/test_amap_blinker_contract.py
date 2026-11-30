@@ -123,7 +123,3 @@ class TestBlinkerContract:
     assert amap_navi.BLINKER_RIGHT == serv.shared_data.ext_blinker
     assert serv.blinker_alive
     assert 50.0 == serv.blinker_time
-
-
-if __name__ == "__main__":
-  unittest.main()

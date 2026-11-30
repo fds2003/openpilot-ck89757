@@ -348,7 +348,3 @@ class TestQ3HasattrConvergence:
     assert hasattr(amap, "parse_lead")
     assert hasattr(amap, "CarStateData")
     assert hasattr(amap, "parse_car_state")
-
-
-if __name__ == "__main__":
-  unittest.main()

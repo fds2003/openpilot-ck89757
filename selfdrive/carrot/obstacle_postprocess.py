@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """轻量二轮车 / 行人 / 施工锥桶检测后处理（纯 numpy / 标准库，无 cv2 依赖）。"""
+
 from dataclasses import dataclass
 import numpy as np
 
@@ -83,6 +84,27 @@ def to_nanodet_input(rgb: np.ndarray, input_size: int = 320) -> np.ndarray:
   return (nchw - NANODET_MEAN) / NANODET_STD
 
 
+GRID_CACHE: dict[int, tuple] = {}
+
+
+def _nanodet_grid(input_size: int = 320):
+  """P3-2: 按 input_size 缓存网格中心与 stride（避免每帧重建 meshgrid）。"""
+  grids = GRID_CACHE.get(input_size)
+  if grids is None:
+    centers_x = []
+    centers_y = []
+    strides = []
+    for s in NANODET_STRIDES:
+      grid = input_size // s
+      gy, gx = np.meshgrid(np.arange(grid), np.arange(grid), indexing="ij")
+      centers_x.append(((gx.ravel() + 0.5) * s) / input_size)
+      centers_y.append(((gy.ravel() + 0.5) * s) / input_size)
+      strides.append(np.full(grid * grid, s / input_size, dtype=np.float32))
+    grids = (np.concatenate(centers_x), np.concatenate(centers_y), np.concatenate(strides))
+    GRID_CACHE[input_size] = grids
+  return grids
+
+
 def decode_nanodet_output(
   raw_output: np.ndarray,
   input_size: int = 320,
@@ -101,19 +123,8 @@ def decode_nanodet_output(
   if len(keep_idxs) == 0:
     return []
 
-  # 预构建 stride 与网格中心坐标映射
-  centers_x = []
-  centers_y = []
-  strides = []
-  for s in NANODET_STRIDES:
-    grid = input_size // s
-    gy, gx = np.meshgrid(np.arange(grid), np.arange(grid), indexing="ij")
-    centers_x.append(((gx.ravel() + 0.5) * s) / input_size)
-    centers_y.append(((gy.ravel() + 0.5) * s) / input_size)
-    strides.append(np.full(grid * grid, s / input_size, dtype=np.float32))
-  cx_all = np.concatenate(centers_x)
-  cy_all = np.concatenate(centers_y)
-  s_all = np.concatenate(strides)
+  # 预构建 stride 与网格中心坐标映射（P3-2: 缓存复用）
+  cx_all, cy_all, s_all = _nanodet_grid(input_size)
   bins = np.arange(8, dtype=np.float32)
 
   dets: list[Detection] = []
@@ -127,12 +138,14 @@ def decode_nanodet_output(
     probs /= probs.sum(axis=1, keepdims=True)
     l_off, t_off, r_off, b_off = (probs @ bins) * s_all[idx]
     cx, cy = float(cx_all[idx]), float(cy_all[idx])
-    dets.append(Detection(
-      cls_name=COCO_TARGET_IDS[cls_id],
-      score=score,
-      x1=max(0.0, cx - float(l_off)),
-      y1=max(0.0, cy - float(t_off)),
-      x2=min(1.0, cx + float(r_off)),
-      y2=min(1.0, cy + float(b_off)),
-    ))
+    dets.append(
+      Detection(
+        cls_name=COCO_TARGET_IDS[cls_id],
+        score=score,
+        x1=max(0.0, cx - float(l_off)),
+        y1=max(0.0, cy - float(t_off)),
+        x2=min(1.0, cx + float(r_off)),
+        y2=min(1.0, cy + float(b_off)),
+      )
+    )
   return dets
