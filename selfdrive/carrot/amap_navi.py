@@ -320,6 +320,20 @@ def parse_car_state(raw) -> CarStateData:
     right_blindspot=getattr(raw, 'rightBlindspot', None),
   )
 
+def resolve_standstill(cs_standstill, v_ego_m):
+  """standstill 缺失帧的兜底判定（P1-2）。
+
+  capnp standstill 字段缺失时按 v_ego_m 推断；v_ego_m 未知(None)按静止处理
+  （fail-safe：抑制侧向盲区检测，未知速度不放行）。原实现直接比较
+  v_ego_m < 0.1，在 v_ego_m 为 None 时 TypeError 炸 _data_deal_thread。
+  """
+  if cs_standstill is not None:
+    return cs_standstill
+  if v_ego_m is None:
+    return True
+  return v_ego_m < 0.1
+
+
 class AmapNaviServ:
   def __init__(self):
     self.shared_data = SharedData() #new
@@ -688,10 +702,8 @@ class AmapNaviServ:
       if cs.standstill is not None:
         self.shared_data.standstill = cs.standstill
       else:
-        if self.shared_data.v_ego_m < 0.1:
-          self.shared_data.standstill = True
-        else:
-          self.shared_data.standstill = False
+        # P1-2: v_ego_m 可能为 None（首帧/缺失字段），经纯函数判空兜底
+        self.shared_data.standstill = resolve_standstill(cs.standstill, self.shared_data.v_ego_m)
       if cs.v_ego_cluster is not None:
         self.shared_data.v_ego_kph = int(cs.v_ego_cluster * 3.6 + 0.5)
       if cs.v_cruise is not None:
