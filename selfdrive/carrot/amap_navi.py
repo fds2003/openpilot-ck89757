@@ -1676,8 +1676,10 @@ class AmapNaviServ:
         self.clients[ip] = info
 
   # ----------------------
-  # 清理超过1秒未活跃客户端线程（修改：同时标记 worker 停止）
+  # 清理超过2.5秒未活跃客户端线程（配合车机500ms探针留足抖动余量）
   # ----------------------
+  CLIENT_TIMEOUT_S = 2.5
+
   def _clean_clients_thread(self):
     while True:
       try:
@@ -1686,7 +1688,7 @@ class AmapNaviServ:
           active_clients = {}
           for c_ip, c_info in self.clients.items():
             try:
-              if now - c_info["last_seen"] < 1.0:
+              if now - c_info["last_seen"] < self.CLIENT_TIMEOUT_S:
                 active_clients[c_ip] = c_info
             except KeyError:
               cloudlog.info(f"[Client Timeout] ip={c_ip}, last_seen missing, marked timeout")

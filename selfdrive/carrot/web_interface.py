@@ -9,11 +9,11 @@ import os
 import time
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
-from openpilot.common.params import Params
+from openpilot.selfdrive.carrot.config import UnifiedParams
 from openpilot.selfdrive.carrot.log_monitor import get_error_summary
 from openpilot.system.manager.manager import get_default_params_key
 
-params = Params()
+params = UnifiedParams()
 
 # S-3: params.put 白名单。仅允许通过 Web 界面写入以下参数键。
 # 任何不在白名单中的键都会被拒绝，防止未授权修改行车/刹车/控制参数。

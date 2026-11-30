@@ -313,11 +313,13 @@ class UnifiedParams:
       try:
         self.system_params.put(key, dat)
       except (KeyError, AttributeError, UnknownKeyName):
-        self.nav_data[key] = dat
+        val = dat.decode('utf-8', 'ignore') if isinstance(dat, (bytes, bytearray)) else dat
+        self.nav_data[key] = val
         json_need_save = True
       else:
         if key in self.nav_data:
-          self.nav_data[key] = dat
+          val = dat.decode('utf-8', 'ignore') if isinstance(dat, (bytes, bytearray)) else dat
+          self.nav_data[key] = val
           json_need_save = True
 
       if json_need_save:
@@ -328,8 +330,11 @@ class UnifiedParams:
 
     # 为了保持兼容性，也提供原始的 get/put 方法
     def get(self, key, encoding='utf-8'):
-        """获取原始数据 - 系统参数专用"""
-        return self.system_params.get(key, encoding=encoding)
+        """获取原始数据，未注册于 params_keys.h 的键自动回退 nav_params.json。"""
+        try:
+          return self.system_params.get(key, encoding=encoding)
+        except (KeyError, AttributeError, UnknownKeyName):
+          return self.nav_data.get(key)
 
 # 全局实例，便于导入使用
 unified_params = UnifiedParams()

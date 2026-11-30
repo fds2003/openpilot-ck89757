@@ -48,3 +48,9 @@ class TestAmapNaviNetworking:
     assert active_count == 0, "Stale client must be evicted!"
     assert not serv.client_active["192.168.3.165"], "Stale client must be marked inactive!"
     assert "192.168.3.165" not in serv.clients
+
+  def test_amap_navi_client_timeout_allows_500ms_probe_jitter(self):
+    """AmapNaviServ CLIENT_TIMEOUT_S must be >= 2.5s to tolerate 500ms probe jitter."""
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "amap_navi.py").read_text(encoding="utf-8")
+    assert "CLIENT_TIMEOUT_S = 2.5" in src

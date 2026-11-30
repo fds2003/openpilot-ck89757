@@ -97,3 +97,10 @@ def test_carrot_man_params_none_guards():
   for key in ("Version", "GitBranch", "DongleId"):
     assert re.search(rf'get\("{key}"\)\s*or b"', src), \
       f"carrot_man.py 读取 Params {key} 必须带 None 兜底（or b\"...\"）"
+
+
+def test_web_interface_uses_unified_params_and_config_get_falls_back():
+  web_src = WEB_IFACE.read_text(encoding="utf-8")
+  cfg_src = (C3_ROOT / "selfdrive" / "carrot" / "config.py").read_text(encoding="utf-8")
+  assert "params = UnifiedParams()" in web_src
+  assert "return self.nav_data.get(key)" in cfg_src
