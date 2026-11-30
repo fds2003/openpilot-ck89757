@@ -1064,7 +1064,10 @@ class AmapNaviServ:
               resp = json_obj.get("resp")
               if resp == "lane":
                 self.lane_online = True
-                apply_lane_shadow_payload(self.shared_data, json_obj, log_fn=cloudlog.info)
+                with self._lock:
+                  shadow_log = apply_lane_shadow_payload(self.shared_data, json_obj)
+                if shadow_log:
+                  cloudlog.info(shadow_log)
               #响应
               resp_msg = self.make_broadcast_message(self.lane_port, "lane")
               resp_dat = resp_msg.encode('utf-8')
@@ -1083,7 +1086,8 @@ class AmapNaviServ:
             cloudlog.debug(f"{data!r}")
 
         except socket.timeout:
-          reset_lane_shadow(self.shared_data)
+          with self._lock:
+            reset_lane_shadow(self.shared_data)
           self.lane_online = False
           continue
         except Exception as e:

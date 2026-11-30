@@ -1,70 +1,103 @@
 #!/usr/bin/env python3
-"""TDD unit tests for Stage 3/4 vision shadow ingest (vision_shadow + amap_navi)."""
+"""TDD unit tests for amap_navi UDP 4213 shadow obstacle ingest and rate-limited logging."""
+import importlib
 from pathlib import Path
 import types
-import unittest
 
-from selfdrive.carrot.vision_shadow import apply_lane_shadow_payload, reset_lane_shadow
+try:
+  _mod = importlib.import_module("openpilot.selfdrive.carrot.vision_shadow")
+except ModuleNotFoundError:
+  _mod = importlib.import_module("selfdrive.carrot.vision_shadow")
 
+apply_lane_shadow_payload = _mod.apply_lane_shadow_payload
+reset_lane_shadow = _mod.reset_lane_shadow
 
 ROOT = Path(__file__).resolve().parents[3]
 AMAP_NAVI = ROOT / "selfdrive" / "carrot" / "amap_navi.py"
 
 
-class TestVisionShadowIngest(unittest.TestCase):
+def _make_shared_data():
+  return types.SimpleNamespace(
+    left_lane=0,
+    right_lane=0,
+    obs_right_shadow=False,
+    obs_dist_shadow=0.0,
+    obs_cls_shadow="",
+    obs_shadow_ts=0.0,
+    obs_shadow_log_ts=None,
+  )
 
-  def test_apply_lane_shadow_payload_records_and_rate_limits(self):
-    sd = types.SimpleNamespace(
-      left_lane=0,
-      right_lane=0,
-      obs_right_shadow=False,
-      obs_dist_shadow=0.0,
-      obs_cls_shadow="",
-      obs_shadow_ts=0.0,
-      obs_shadow_log_ts=0.0,
-    )
-    logged = []
-    apply_lane_shadow_payload(
-      sd,
-      {"resp": "lane", "left_lane": 1, "right_lane": 0, "obs_right": 1, "obs_dist": 7.5, "obs_cls": "motorcycle"},
-      now=100.0,
-      log_fn=logged.append,
-    )
-    self.assertEqual(sd.left_lane, 1)
-    self.assertTrue(sd.obs_right_shadow)
-    self.assertAlmostEqual(sd.obs_dist_shadow, 7.5)
-    self.assertEqual(sd.obs_cls_shadow, "motorcycle")
-    self.assertEqual(len(logged), 1)
-    self.assertIn("motorcycle", logged[0])
 
-    # Within 2s window: updates distance but does not spam log
-    apply_lane_shadow_payload(
-      sd,
-      {"resp": "lane", "left_lane": 1, "right_lane": 0, "obs_right": 1, "obs_dist": 7.1, "obs_cls": "motorcycle"},
-      now=100.5,
-      log_fn=logged.append,
-    )
-    self.assertAlmostEqual(sd.obs_dist_shadow, 7.1)
-    self.assertEqual(len(logged), 1)
+def test_apply_lane_shadow_payload_records_state_and_rate_limits_logs():
+  sd = _make_shared_data()
+  logs = []
 
-    # Legacy packet without obs_* resets shadow fields cleanly
-    apply_lane_shadow_payload(
-      sd,
-      {"resp": "lane", "left_lane": 0, "right_lane": 1},
-      now=103.0,
-      log_fn=logged.append,
-    )
-    self.assertEqual(sd.left_lane, 0)
-    self.assertEqual(sd.right_lane, 1)
-    self.assertFalse(sd.obs_right_shadow)
-    self.assertEqual(sd.obs_dist_shadow, 0.0)
-    self.assertEqual(sd.obs_cls_shadow, "")
+  # First observation shortly after boot (<2s) must still log immediately
+  apply_lane_shadow_payload(
+    sd,
+    {"left_lane": 1, "right_lane": 0, "obs_right": 1, "obs_dist": 7.4, "obs_cls": "motorcycle"},
+    now=0.8,
+    log_fn=logs.append,
+  )
+  assert sd.left_lane == 1
+  assert sd.right_lane == 0
+  assert sd.obs_right_shadow is True
+  assert sd.obs_dist_shadow == 7.4
+  assert sd.obs_cls_shadow == "motorcycle"
+  assert sd.obs_shadow_ts == 0.8
+  assert len(logs) == 1
+  assert "[vision-shadow]" in logs[0]
+  assert "motorcycle" in logs[0]
+  assert "7.4" in logs[0]
 
-    reset_lane_shadow(sd)
-    self.assertEqual(sd.left_lane, 0)
-    self.assertFalse(sd.obs_right_shadow)
+  # Second observation within 2s window should update state but suppress duplicate log
+  apply_lane_shadow_payload(
+    sd,
+    {"left_lane": 1, "right_lane": 1, "obs_right": 1, "obs_dist": 6.2, "obs_cls": "bicycle"},
+    now=1.5,
+    log_fn=logs.append,
+  )
+  assert sd.obs_dist_shadow == 6.2
+  assert sd.obs_cls_shadow == "bicycle"
+  assert len(logs) == 1
 
-  def test_amap_navi_integrates_vision_shadow(self):
-    text = AMAP_NAVI.read_text(encoding="utf-8")
-    self.assertIn("apply_lane_shadow_payload", text)
-    self.assertIn("reset_lane_shadow", text)
+  # Third observation after 2s window emits a new log
+  apply_lane_shadow_payload(
+    sd,
+    {"left_lane": 1, "right_lane": 1, "obs_right": 1, "obs_dist": 5.1, "obs_cls": "person"},
+    now=3.0,
+    log_fn=logs.append,
+  )
+  assert len(logs) == 2
+
+  # Reset clears all shadow fields including timestamp
+  reset_lane_shadow(sd)
+  assert sd.left_lane == 0
+  assert sd.right_lane == 0
+  assert sd.obs_right_shadow is False
+  assert sd.obs_dist_shadow == 0.0
+  assert sd.obs_cls_shadow == ""
+  assert sd.obs_shadow_ts == 0.0
+  assert sd.obs_shadow_log_ts is None
+
+
+def test_null_obs_fields_do_not_drop_lane_update():
+  sd = _make_shared_data()
+  apply_lane_shadow_payload(
+    sd,
+    {"left_lane": 2, "right_lane": None, "obs_right": None, "obs_dist": None, "obs_cls": None},
+    now=10.0,
+  )
+  assert sd.left_lane == 2
+  assert sd.right_lane == 0
+  assert sd.obs_right_shadow is False
+  assert sd.obs_dist_shadow == 0.0
+  assert sd.obs_cls_shadow == ""
+
+
+def test_amap_navi_wires_shadow_helper_under_lock():
+  text = AMAP_NAVI.read_text(encoding="utf-8")
+  assert "apply_lane_shadow_payload" in text
+  assert "reset_lane_shadow" in text
+  assert "with self._lock:\n                  shadow_log = apply_lane_shadow_payload" in text
+  assert "with self._lock:\n            reset_lane_shadow" in text
