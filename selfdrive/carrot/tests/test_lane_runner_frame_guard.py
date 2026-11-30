@@ -14,6 +14,9 @@ _Ratekeeper = types.new_class("Ratekeeper")
 _stub = types.ModuleType("openpilot.common.realtime")
 _stub.Ratekeeper = _Ratekeeper
 sys.modules.setdefault("openpilot.common.realtime", _stub)
+_swaglog = types.ModuleType("openpilot.common.swaglog")
+_swaglog.cloudlog = types.SimpleNamespace(warning=lambda *a, **k: None)
+sys.modules.setdefault("openpilot.common.swaglog", _swaglog)
 
 from openpilot.selfdrive.carrot import lane_runner as lr  # noqa: E402
 
