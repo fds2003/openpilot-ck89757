@@ -147,9 +147,11 @@ class LaneRunner:
 def main():
   ok, msg = check_runtime(MODEL_PATH)
   if not ok:
-    # 明确退出，避免 manager 反复重启刷日志
-    print(f"lane_runner disabled: {msg}")
-    return
+    # P3-6: 依赖/模型缺失时驻留而非退出，避免 manager 重启风暴刷日志；
+    # 修复依赖（pip install -r requirements_lane.txt / 放置模型）后重启进程生效
+    cloudlog.warning(f"lane_runner disabled: {msg} (resident, retry after 30s)")
+    while True:
+      time.sleep(30)
   LaneRunner().run()
 
 

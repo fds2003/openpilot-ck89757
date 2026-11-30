@@ -7,6 +7,7 @@
 """
 import sys
 import types
+from pathlib import Path
 
 # lane_runner 顶层 import 链含 openpilot.common.realtime（依赖编译 .so，mac 不可用）。
 # 仅为本测试 stub Ratekeeper；被测逻辑 process_buffer 不经 Ratekeeper。
@@ -63,3 +64,10 @@ def test_happy_path_calls_process_frame(monkeypatch):
   r.process_frame = lambda rgb: called.append(rgb)
   r.process_buffer(_buf(data=b"\x00" * 64))
   assert called == [[[1, 2, 3]]]
+
+
+def test_main_stays_resident_when_deps_missing():
+  """P3-6: 依赖/模型缺失时驻留（30s 轮询），避免 manager 重启风暴刷日志。"""
+  src = Path(lr.__file__).read_text(encoding="utf-8")
+  assert "time.sleep(30)" in src, "main() 缺依赖路径必须驻留而非 return"
+  assert 'cloudlog.warning(f"lane_runner disabled' in src, "禁用原因应走 cloudlog（非 stdout print）"
