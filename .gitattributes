@@ -1,0 +1,9 @@
+# Enforce Unix LF line endings across all platforms (AGENTS.md)
+* text=auto eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.capnp text eol=lf
+*.dbc text eol=lf

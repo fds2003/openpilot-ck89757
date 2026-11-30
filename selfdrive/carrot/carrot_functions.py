@@ -238,6 +238,33 @@ class CarrotPlanner:
     return stop_x
 
   @staticmethod
+  def _is_lead_pulling_away_eligible(
+    lead_detected=False,
+    d_rel=0.0,
+    stop_model_x=0.0,
+    v_lead=0.0,
+    carrot_stay_stop=False,
+    traffic_state=None,
+    traffic_light_detect_mode=2,
+    stopping_count=0,
+  ):
+    """Single source of truth for whether a moving lead can increment release debounce."""
+    if not lead_detected or carrot_stay_stop or stopping_count != 0:
+      return False
+    if not (v_lead > 1.0):
+      return False
+    ts_val = 0
+    if traffic_state is not None:
+      ts_val = getattr(traffic_state, "value", traffic_state)
+      try:
+        ts_val = int(ts_val)
+      except (TypeError, ValueError):
+        ts_val = 0
+    if ts_val == int(TrafficState.red.value) or traffic_light_detect_mode == 1:
+      return False
+    return (3.0 < d_rel <= 15.0) or ((d_rel - stop_model_x) < 6.0)
+
+  @staticmethod
   def _should_release_e2e_stopped_for_lead(
     lead_detected=False,
     d_rel=0.0,
@@ -254,24 +281,16 @@ class CarrotPlanner:
       return False
     if (d_rel - stop_model_x) < 2.0:
       return True
-    ts_val = 0
-    if traffic_state is not None:
-      ts_val = getattr(traffic_state, "value", traffic_state)
-      try:
-        ts_val = int(ts_val)
-      except (TypeError, ValueError):
-        ts_val = 0
-    is_red = (ts_val == int(TrafficState.red.value))
-    if is_red or traffic_light_detect_mode == 1:
-      return False
-    if carrot_stay_stop:
-      return False
-    if not (v_lead > 1.0):
-      return False
-    in_range = (3.0 < d_rel <= 15.0) or ((d_rel - stop_model_x) < 6.0)
-    if not in_range:
-      return False
-    if stopping_count != 0:
+    if not CarrotPlanner._is_lead_pulling_away_eligible(
+      lead_detected=lead_detected,
+      d_rel=d_rel,
+      stop_model_x=stop_model_x,
+      v_lead=v_lead,
+      carrot_stay_stop=carrot_stay_stop,
+      traffic_state=traffic_state,
+      traffic_light_detect_mode=traffic_light_detect_mode,
+      stopping_count=stopping_count,
+    ):
       return False
     return lead_release_count >= 3
 
@@ -458,14 +477,17 @@ class CarrotPlanner:
       if trafficState_last in [TrafficState.off, TrafficState.red] and self.trafficState == TrafficState.green:
         self.events.add(EventName.trafficSignChanged)
     elif self.xState == XState.e2eStopped:
-      if lead_detected and (not self.carrot_stay_stop) and radarstate.leadOne.vLead > 1.0:
-        d_rel_tmp = radarstate.leadOne.dRel
-        in_range_tmp = (3.0 < d_rel_tmp <= 15.0) or ((d_rel_tmp - stop_model_x) < 6.0)
-        red_blocked_tmp = (self.trafficState == TrafficState.red) or (self.trafficLightDetectMode == 1)
-        if in_range_tmp and not red_blocked_tmp and self.stopping_count == 0:
-          self.lead_release_count += 1
-        else:
-          self.lead_release_count = 0
+      if lead_detected and self._is_lead_pulling_away_eligible(
+        lead_detected=True,
+        d_rel=radarstate.leadOne.dRel,
+        stop_model_x=stop_model_x,
+        v_lead=radarstate.leadOne.vLead,
+        carrot_stay_stop=self.carrot_stay_stop,
+        traffic_state=self.trafficState,
+        traffic_light_detect_mode=self.trafficLightDetectMode,
+        stopping_count=self.stopping_count,
+      ):
+        self.lead_release_count += 1
       else:
         self.lead_release_count = 0
       if carstate.gasPressed:

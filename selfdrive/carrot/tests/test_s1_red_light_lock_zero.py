@@ -73,18 +73,29 @@ from enum import Enum
 def _load_carrot_release_gate():
   src_text = open(SRC, encoding="utf-8").read()
   tree = ast.parse(src_text, filename=SRC)
-  nodes = []
+  ts_node = None
+  planner_funcs = []
+  wanted = {"_is_lead_pulling_away_eligible", "_should_release_e2e_stopped_for_lead"}
   for node in tree.body:
     if isinstance(node, ast.ClassDef) and node.name == "TrafficState":
-      nodes.append(node)
+      ts_node = node
     elif isinstance(node, ast.ClassDef) and node.name == "CarrotPlanner":
       for item in node.body:
-        if isinstance(item, ast.FunctionDef) and item.name == "_should_release_e2e_stopped_for_lead":
-          nodes.append(item)
-  assert len(nodes) == 2, "Missing TrafficState or _should_release_e2e_stopped_for_lead in carrot_functions.py"
+        if isinstance(item, ast.FunctionDef) and item.name in wanted:
+          planner_funcs.append(item)
+  assert ts_node is not None and len(planner_funcs) == 2, (
+    "Missing TrafficState or release gate helpers in carrot_functions.py"
+  )
   ns = {"Enum": Enum}
-  exec(compile(ast.Module(body=nodes, type_ignores=[]), SRC, "exec"), ns)
-  return ns["TrafficState"], ns["_should_release_e2e_stopped_for_lead"]
+  exec(compile(ast.Module(body=[ts_node, *planner_funcs], type_ignores=[]), SRC, "exec"), ns)
+
+  class CarrotPlanner:
+    pass
+
+  for fn_name in wanted:
+    setattr(CarrotPlanner, fn_name, staticmethod(ns[fn_name]))
+  ns["CarrotPlanner"] = CarrotPlanner
+  return ns["TrafficState"], CarrotPlanner._should_release_e2e_stopped_for_lead
 
 
 TrafficState, _PROD_RELEASE_GATE = _load_carrot_release_gate()
