@@ -66,13 +66,51 @@ class TestS1RedLightLockZero:
                   src), "carrot_functions.py e2eStopped 分支缺少 S1 红灯停稳锁零修复行"
 
 
-def should_release_e2e_stopped_for_lead(lead_detected, d_rel, stop_model_x, v_lead, carrot_stay_stop):
-  """Check whether e2eStopped should transition to XState.lead when lead pulls away."""
-  if not lead_detected:
-    return False
-  if (d_rel - stop_model_x) < 2.0:
-    return True
-  return (not carrot_stay_stop) and v_lead > 1.0 and d_rel > 3.0
+import ast
+from enum import Enum
+
+
+def _load_carrot_release_gate():
+  src_text = open(SRC, encoding="utf-8").read()
+  tree = ast.parse(src_text, filename=SRC)
+  nodes = []
+  for node in tree.body:
+    if isinstance(node, ast.ClassDef) and node.name == "TrafficState":
+      nodes.append(node)
+    elif isinstance(node, ast.ClassDef) and node.name == "CarrotPlanner":
+      for item in node.body:
+        if isinstance(item, ast.FunctionDef) and item.name == "_should_release_e2e_stopped_for_lead":
+          nodes.append(item)
+  assert len(nodes) == 2, "Missing TrafficState or _should_release_e2e_stopped_for_lead in carrot_functions.py"
+  ns = {"Enum": Enum}
+  exec(compile(ast.Module(body=nodes, type_ignores=[]), SRC, "exec"), ns)
+  return ns["TrafficState"], ns["_should_release_e2e_stopped_for_lead"]
+
+
+TrafficState, _PROD_RELEASE_GATE = _load_carrot_release_gate()
+
+
+def should_release_e2e_stopped_for_lead(lead_detected, d_rel, stop_model_x, v_lead, carrot_stay_stop,
+                                       traffic_state=0, traffic_light_detect_mode=2,
+                                       stopping_count=0, lead_release_count=3):
+  """Delegate to production CarrotPlanner._should_release_e2e_stopped_for_lead via AST extraction."""
+  ts = traffic_state
+  if isinstance(traffic_state, int):
+    try:
+      ts = TrafficState(traffic_state if traffic_state in (0, 1, 2) else 0)
+    except Exception:
+      ts = TrafficState.off
+  return _PROD_RELEASE_GATE(
+    lead_detected=lead_detected,
+    d_rel=d_rel,
+    stop_model_x=stop_model_x,
+    v_lead=v_lead,
+    carrot_stay_stop=carrot_stay_stop,
+    traffic_state=ts,
+    traffic_light_detect_mode=traffic_light_detect_mode,
+    stopping_count=stopping_count,
+    lead_release_count=lead_release_count,
+  )
 
 
 class TestLeadStartReleaseFromE2eStopped:
@@ -92,6 +130,30 @@ class TestLeadStartReleaseFromE2eStopped:
   def test_source_e2e_stopped_checks_moving_lead(self):
     with open(SRC, encoding="utf-8", errors="replace") as f:
       src = f.read()
-    assert re.search(r"not self\.carrot_stay_stop.*leadOne\.vLead\s*>\s*1\.0", src), (
-      "carrot_functions.py e2eStopped must allow lead follow when moving lead pulls away!"
+    assert "_should_release_e2e_stopped_for_lead" in src, (
+      "carrot_functions.py e2eStopped must use the lead release gate!"
     )
+
+  def test_red_light_far_lead_does_not_release(self):
+    assert not should_release_e2e_stopped_for_lead(
+      lead_detected=True, d_rel=35.0, stop_model_x=4.0, v_lead=5.0,
+      carrot_stay_stop=False, traffic_state=1, traffic_light_detect_mode=2,
+      stopping_count=0, lead_release_count=3)
+
+  def test_single_frame_vlead_spike_does_not_release(self):
+    assert not should_release_e2e_stopped_for_lead(
+      lead_detected=True, d_rel=8.5, stop_model_x=4.0, v_lead=1.5,
+      carrot_stay_stop=False, traffic_state=0, traffic_light_detect_mode=2,
+      stopping_count=0, lead_release_count=1)
+
+  def test_mode1_red_light_does_not_release(self):
+    assert not should_release_e2e_stopped_for_lead(
+      lead_detected=True, d_rel=8.5, stop_model_x=4.0, v_lead=1.5,
+      carrot_stay_stop=False, traffic_state=1, traffic_light_detect_mode=1,
+      stopping_count=0, lead_release_count=3)
+
+  def test_green_near_lead_releases_after_debounce(self):
+    assert should_release_e2e_stopped_for_lead(
+      lead_detected=True, d_rel=8.5, stop_model_x=4.0, v_lead=1.5,
+      carrot_stay_stop=False, traffic_state=2, traffic_light_detect_mode=2,
+      stopping_count=0, lead_release_count=3)
