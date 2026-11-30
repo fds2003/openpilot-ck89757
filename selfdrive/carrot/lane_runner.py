@@ -21,6 +21,7 @@ import time
 import numpy as np
 
 from openpilot.common.realtime import Ratekeeper
+from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.carrot.lane_image import nv12_to_rgb, to_input_tensor
 from openpilot.selfdrive.carrot.lane_postprocess import decode, select_lane_types
 from openpilot.selfdrive.carrot.lane_protocol import (
@@ -114,6 +115,19 @@ class LaneRunner:
     self.sock.sendto(payload.encode("utf-8"), self.addr)
     return lanes
 
+  def process_buffer(self, buf):
+    """单帧处理：NV12 转换 + 推理 + UDP 上报（P2-4）。
+
+    转换与推理共用 try：畸形 NV12 buffer / 单帧推理异常只告警不外抛，
+    守护进程保持存活（原先 nv12_to_rgb 在 try 外，畸形帧直接杀进程）。
+    """
+    try:
+      rgb = nv12_to_rgb(buf.data, buf.width, buf.height, buf.stride)
+      self.process_frame(rgb)
+    except Exception as e:
+      cloudlog.warning(f"lane_runner frame error: {e}")
+    self.last_frame_ms = int(time.time() * 1000)
+
   def run(self):
     from msgq.visionipc.visionipc_pyx import VisionIpcClient, VisionStreamType
 
@@ -126,13 +140,7 @@ class LaneRunner:
       buf = client.recv()
       if buf is None:
         continue
-      rgb = nv12_to_rgb(buf.data, buf.width, buf.height, buf.stride)
-      try:
-        self.process_frame(rgb)
-      except Exception as e:
-        # 单帧异常不退出守护进程
-        print(f"lane_runner frame error: {e}")
-      self.last_frame_ms = int(time.time() * 1000)
+      self.process_buffer(buf)
       rk.keep_time()
 
 
