@@ -112,6 +112,11 @@ def _mk_vcruise(mod):
   vc._cruise_button_mode = 0
   vc._cruise_speed_min = 5
   vc._cruise_speed_max = 161
+  vc.carrot_cmd_index_last = 0
+  vc.carrot_cmd_index = 0
+  vc.carrot_cmd = ""
+  vc.carrot_arg = ""
+  vc._add_log = lambda *_a, **_k: None
   return vc
 
 
@@ -195,3 +200,19 @@ class TestCruiseButtonStability(unittest.TestCase):
     kph, _, long_p = vc._prepare_buttons(types.SimpleNamespace(buttonEvents=[_evt(self.mod, bt_up, False)]), base_50mph_kph)
     self.assertFalse(long_p)
     self.assertAlmostEqual(kph, 51.0 * mph_to_kph, places=3)
+
+  def test_carrot_speed_limit_command_updates_v_cruise_and_ignores_invalid(self):
+    """SPEED_LIMIT from AmapNavi-Reborn (e.g. +-5 step or ramp decel) must update v_cruise_kph."""
+    vc = _mk_vcruise(self.mod)
+    vc.carrot_cmd_index = 1
+    vc.carrot_cmd = "SPEED_LIMIT"
+    vc.carrot_arg = "85"
+    kph, _, _ = vc._carrot_command(70, 0, False)
+    self.assertEqual(kph, 85)
+
+    # Zero or out-of-range/non-numeric must not corrupt v_cruise_kph
+    for bad_arg in ("0", "-5", "200", "bad"):
+      vc.carrot_cmd_index += 1
+      vc.carrot_arg = bad_arg
+      kph_after, _, _ = vc._carrot_command(85, 0, False)
+      self.assertEqual(kph_after, 85, f"bad_arg={bad_arg!r} should leave v_cruise_kph unchanged")

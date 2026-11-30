@@ -463,21 +463,25 @@ class VCruiseCarrot:
           v_cruise_kph = 5
           self._add_log("Cruise stop (carrot command)")
 
-      elif self.carrot_cmd == "SPEED":
-        if self.carrot_arg == "UP":
+      elif self.carrot_cmd in ("SPEED", "SPEED_LIMIT"):
+        if self.carrot_cmd == "SPEED" and self.carrot_arg == "UP":
           #v_cruise_kph = self._auto_speed_up(v_cruise_kph)
           if v_cruise_kph < 140:
             v_cruise_kph += 5
           self._add_log("Cruise speed up (carrot command)")
-        elif self.carrot_arg == "DOWN":
+        elif self.carrot_cmd == "SPEED" and self.carrot_arg == "DOWN":
           if v_cruise_kph > 20:
             v_cruise_kph -= 5
             self._add_log("Cruise speed downup (carrot command)")
         else:
-          speed_kph = int(self.carrot_arg)
-          if 0 < speed_kph < 200:
+          try:
+            speed_kph = int(float(self.carrot_arg))
+          except (ValueError, TypeError):
+            speed_kph = 0
+          max_speed = 160 if self.carrot_cmd == "SPEED_LIMIT" else 199
+          if 0 < speed_kph <= max_speed:
             v_cruise_kph = speed_kph
-            self._add_log(f"Cruise speed set to {v_cruise_kph} (carrot command)")
+            self._add_log(f"Cruise speed set to {v_cruise_kph} ({self.carrot_cmd})")
 
     return v_cruise_kph, button_type, long_pressed
 
