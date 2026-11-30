@@ -1263,7 +1263,7 @@ class DesireHelper:
 
       # =============LaneChangeState.laneChangeStarting=============
       elif self.lane_change_state == LaneChangeState.laneChangeStarting:
-        # fade out over 5.0s (MPV 专属平滑 S 曲线，防后排老人小孩晃动晕车)
+        # fade out over 0.5s (LANE_CHANGE_STEP_CUSTO = 2.0 * DT_MDL，与标准/custo-new 一致；测试契约见 test_mpv_smooth_lane_change.py)
         self.lane_change_ll_prob = max(self.lane_change_ll_prob - LANE_CHANGE_STEP_CUSTO, 0.0)
         # M-15: 与触发段统一 fail-safe 语义；失效（0.0 / 消息缺失）同样中止，
         # 且整个 laneChangeStarting 阶段持续复检，不再受 ll_prob > 0.3 的约 350 ms 权限窗限制
