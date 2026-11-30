@@ -5,6 +5,7 @@ selfdrive/carrot/tests/test_radard_interlock.py
 TDD 单元测试套件：雷达天桥识别器与 Cap'n Proto 规范视觉双向互锁断言
 =====================================================================
 """
+import pytest
 
 class MockRadarTrack:
   def __init__(self, dRel, vLead=0.0, yRel=0.0):
