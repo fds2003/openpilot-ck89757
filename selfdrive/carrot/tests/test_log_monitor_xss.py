@@ -14,7 +14,7 @@ from openpilot.selfdrive.carrot.log_monitor import escape_html, get_error_summar
 
 def test_escape_html_neutralizes_vectors():
   assert escape_html("<script>alert(1)</script>") == "&lt;script&gt;alert(1)&lt;/script&gt;"
-  assert escape_html('<img src=x onerror="p(1)">') not in None.__class__ and '"' not in escape_html('"')
+  assert escape_html('<img src=x onerror="p(1)">') == "&lt;img src=x onerror=&quot;p(1)&quot;&gt;"
   assert "&amp;" in escape_html("a&b")
   assert escape_html(123) == "123"
 
