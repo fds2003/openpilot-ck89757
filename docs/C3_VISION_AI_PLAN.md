@@ -27,13 +27,19 @@
 
 ## 2. 分阶段实施路线图
 
-### Stage 1：推理底座与 C3 资源基线探测
-- **任务**：
-  1. 在家里 C3（`192.168.3.243`）评估并安装 `onnxruntime`（确认 Python 3.12 `aarch64` wheel 兼容性、占用体积及内存开销）。
-  2. 测量基准状态 vs 启用 `onnxruntime` 后的 `free -m`、CPU 占用、设备温度与 `modeld` 帧率稳定性。
-  3. 设计统一轻量视觉调度接口（兼容现有 `lane_runner` 启动与 `UDP 4213` 通道，新增扩展字段）。
-- **验收标准**：
-  - `onnxruntime` 正常导入并跑通最小基准推理；单帧 `< 15 ms`；空闲内存仍留足 `> 1.5 GB`。
+### Stage 1：推理底座与 C3 资源基线探测（已完成实测）
+- **实测环境（`192.168.3.243`）**：
+  - AGNOS `/usr/local/venv` 为只读分区，已将 `onnxruntime-1.32.0`（aarch64）安装到持久化可写目录 `/data/python_pkgs`（`/data` 剩余 `28 GB`）。
+  - 仓库自带 `/data/openpilot/selfdrive/carrot/models/lane.onnx`（13.2 MB，`[1, 3, 416, 416] float32` YOLOv8-seg）。
+  - 内存占用：加载 `onnxruntime` + `lane.onnx` 进程 RSS 仅增加 `22.3 MB`（`35.2 -> 57.5 MB`）。
+- **推理耗时实测对比（`lane.onnx`）**：
+  - `onnxruntime` CPU `1 线程`：`1045.8 ms`（`1.0 FPS`）
+  - `onnxruntime` CPU `2 线程`：`552.6 ms`（`1.8 FPS`）
+  - `onnxruntime` CPU `4 线程`：`365.2 ms`（`2.7 FPS`）
+  - `TinyGrad QCOM`（直接加载未离线编译 ONNX）：首次编译 `56.1 s`，平均 `3092.7 ms`（`0.3 FPS`）
+- **基线结论**：
+  - `416×416` FP32 YOLOv8-seg 计算量过大，即使 4 线程 CPU 也仅 `2.7 FPS`；后续实时模型必须严格控制在 **`< 1 GFLOPs` + INT8 量化 + 小分辨率（`256×256` / `320×320` 或 `128×128` ROI）**，目标单帧 `10–50 ms`。
+  - 现有 `lane.onnx` 若启用，仅适合以 `1–2 Hz` 低频影子/辅助模式运行（`2` 线程不抢主核）。
 
 ### Stage 2（优先级 C）：激活 `lane_runner` 车道线链路
 - **原因**：[lane_runner.py](../selfdrive/carrot/lane_runner.py)、[lane_runtime.py](../selfdrive/carrot/lane_runtime.py)、[lane_protocol.py](../selfdrive/carrot/lane_protocol.py) 及对应 TDD 测试已存在于仓库，是最快跑通端到端“VisionIPC 取帧 → ONNX 推理 → UDP 4213 → `amap_navi`”的闭环。
