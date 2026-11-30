@@ -14,6 +14,7 @@ from openpilot.selfdrive.carrot.config import UnifiedParams
 from openpilot.selfdrive.controls.lib.rear_gate import calculate_rear_ttc
 from openpilot.selfdrive.carrot.udp_trust import evaluate as udp_trust_evaluate, parse_allowed
 from openpilot.selfdrive.carrot.traffic_light import BRIDGE_TL_PORT, state_from_wire
+from openpilot.selfdrive.carrot.vision_shadow import apply_lane_shadow_payload, reset_lane_shadow
 from openpilot.common.swaglog import cloudlog
 
 BLINKER_NONE = 0
@@ -182,6 +183,12 @@ class SharedData:
     self.right_blindspot = None
 
     self.showDebugLog = 0
+    # 视觉小模型影子观测（只记录，不接入控车）
+    self.obs_right_shadow = False
+    self.obs_dist_shadow = 0.0
+    self.obs_cls_shadow = ""
+    self.obs_shadow_ts = 0.0
+    self.obs_shadow_log_ts = 0.0
 
 def round1(x):
   return round(float(x), 1)
@@ -1039,12 +1046,7 @@ class AmapNaviServ:
               resp = json_obj.get("resp")
               if resp == "lane":
                 self.lane_online = True
-                if "left_lane" in json_obj:
-                  left_lane = int(json_obj.get("left_lane"))
-                  self.shared_data.left_lane = 0 if left_lane < 1 else left_lane
-                if "right_lane" in json_obj:
-                  right_lane = int(json_obj.get("right_lane"))
-                  self.shared_data.right_lane = 0 if right_lane < 1 else right_lane
+                apply_lane_shadow_payload(self.shared_data, json_obj, log_fn=cloudlog.info)
               #响应
               resp_msg = self.make_broadcast_message(self.lane_port, "lane")
               resp_dat = resp_msg.encode('utf-8')
@@ -1063,8 +1065,7 @@ class AmapNaviServ:
             print(data)
 
         except socket.timeout:
-          self.shared_data.left_lane = 0
-          self.shared_data.right_lane = 0
+          reset_lane_shadow(self.shared_data)
           self.lane_online = False
           continue
         except Exception as e:
