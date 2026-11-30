@@ -7,6 +7,7 @@ import struct
 import subprocess
 import threading
 import time
+import traceback
 import hmac
 import uuid
 import numpy as np
@@ -26,6 +27,7 @@ from openpilot.selfdrive.navd.helpers import Coordinate
 from opendbc.car.common.conversions import Conversions as CV
 
 from openpilot.selfdrive.carrot.carrot_serv import CarrotServ
+from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.carrot.cooperative_mode import hu_alive
 from openpilot.selfdrive.carrot.udp_trust import evaluate as udp_trust_evaluate, parse_allowed
 from openpilot.selfdrive.carrot.traffic_light import bridge_state_allowed, is_fresh
@@ -322,7 +324,7 @@ class CarrotMan:
         return radar_data
 
     except Exception as e:
-        debug_print(f"获取雷达数据错误: {e}")
+        cloudlog.error(f"获取雷达数据错误: {e}")
         return {'points': [], 'tracks': [], 'leads': [], 'timestamp': time.time(), 'error': str(e)}
 
   def get_data_amap_navi(self):
@@ -1133,8 +1135,6 @@ class CarrotMan:
     turnSpeed = max(abs(adjusted_target_lat_a / max_curve)**0.5  * 3.6, 5)
     turnSpeed = min(turnSpeed, 250)
     return turnSpeed * curv_direction
-
-import traceback
 
 def main():
   print("CarrotManager Started")
