@@ -87,6 +87,7 @@ class LaneRunner:
 
     self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     self.addr = (host, port)
+    self.last_frame_ms = 0
     self._last_lanes = None
     self._last_lane_ts = 0.0
 
@@ -147,6 +148,7 @@ class LaneRunner:
       self.process_frame(rgb)
     except Exception as e:
       cloudlog.warning(f"lane_runner frame error: {e}")
+    self.last_frame_ms = int(time.time() * 1000)
 
   def run(self):
     from msgq.visionipc.visionipc_pyx import VisionIpcClient, VisionStreamType
