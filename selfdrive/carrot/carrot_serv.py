@@ -106,6 +106,7 @@ class CarrotServ:
     self.nRoadLimitSpeed = 30
     self.nRoadLimitSpeed_last = 30
     self.nRoadLimitSpeed_counter = 0
+    self.manual_speed_limit = False  # S-6: SPEED_LIMIT 命令设置的手动限速锁（未开导航时不被 CS.speedLimit 覆盖）
 
     self.active_carrot = 0     ## 1: CarrotMan Active, 2: sdi active , 3: speed decel active, 4: section active, 5: bump active, 6: speed limit active
     self.active_count = 0
@@ -402,6 +403,7 @@ class CarrotServ:
       speed_kph = 30
     self.nRoadLimitSpeed = speed_kph
     self.nRoadLimitSpeed_last = speed_kph
+    self.manual_speed_limit = True
     cloudlog.info(f"[SPEED_LIMIT] accepted, nRoadLimitSpeed={self.nRoadLimitSpeed}")
 
   def traffic_light(self, x, y, color, cnf):
@@ -1192,7 +1194,7 @@ class CarrotServ:
       distanceTraveled = sm['selfdriveState'].distanceTraveled
       delta_dist = distanceTraveled - self.totalDistance
       self.totalDistance = distanceTraveled
-      if CS.speedLimit > 0 and self.active_carrot <= 1:
+      if CS.speedLimit > 0 and self.active_carrot <= 1 and not self.manual_speed_limit:
         self.nRoadLimitSpeed = CS.speedLimit
         cs_speed_limit = True
     else:
@@ -1218,6 +1220,9 @@ class CarrotServ:
       self.active_carrot = 2 if self.active_sdi_count > 0 else 1
     else:
       self.active_carrot = 0
+
+    if self.active_carrot >= 2:
+      self.manual_speed_limit = False  # 开导航后导航限速接管，释放手动限速锁
 
     if self.autoRoadSpeedLimitOffset >= 0 and self.active_carrot>=2:
       if self.nRoadLimitSpeed >= 30:

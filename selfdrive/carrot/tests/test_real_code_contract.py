@@ -39,6 +39,7 @@ class _Serv:
     def __init__(self, current):
         self.nRoadLimitSpeed = current
         self.nRoadLimitSpeed_last = current
+        self.manual_speed_limit = False
 
 
 def _run(arg, current=80):
