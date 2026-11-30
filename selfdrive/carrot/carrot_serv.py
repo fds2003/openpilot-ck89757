@@ -393,16 +393,16 @@ class CarrotServ:
     try:
       speed_kph = int(xArg)
     except (ValueError, TypeError):
-      print(f"[SPEED_LIMIT] invalid arg '{xArg}', blocked, nRoadLimitSpeed unchanged={self.nRoadLimitSpeed}")
+      cloudlog.info(f"[SPEED_LIMIT] invalid arg '{xArg}', blocked, nRoadLimitSpeed unchanged={self.nRoadLimitSpeed}")
       return
     if speed_kph < 0 or speed_kph > 160:
-      print(f"[SPEED_LIMIT] out-of-range {speed_kph} (expect 0~160), blocked, nRoadLimitSpeed unchanged={self.nRoadLimitSpeed}")
+      cloudlog.info(f"[SPEED_LIMIT] out-of-range {speed_kph} (expect 0~160), blocked, nRoadLimitSpeed unchanged={self.nRoadLimitSpeed}")
       return
     if 0 < speed_kph < 30:
       speed_kph = 30
     self.nRoadLimitSpeed = speed_kph
     self.nRoadLimitSpeed_last = speed_kph
-    print(f"[SPEED_LIMIT] accepted, nRoadLimitSpeed={self.nRoadLimitSpeed}")
+    cloudlog.info(f"[SPEED_LIMIT] accepted, nRoadLimitSpeed={self.nRoadLimitSpeed}")
 
   def traffic_light(self, x, y, color, cnf):
     traffic_red = 0
@@ -955,10 +955,10 @@ class CarrotServ:
         #计算理论巡航速度
         if self.active_carrot >= 2:  # 开了导航
           min_desire_speed_kph = min(v_cruise_kph, self.nRoadLimitSpeed, atc_desired)
-          print(f"min_desire_speed {min_desire_speed_kph:.1f} km/h, road_limit {self.nRoadLimitSpeed:.1f} km/h")
+          cloudlog.info(f"min_desire_speed {min_desire_speed_kph:.1f} km/h, road_limit {self.nRoadLimitSpeed:.1f} km/h")
         else:
           min_desire_speed_kph = min(v_cruise_kph, atc_desired)
-          print(f"min_desire_speed {min_desire_speed_kph:.1f} km/h, active_carrot {self.active_carrot}")
+          cloudlog.info(f"min_desire_speed {min_desire_speed_kph:.1f} km/h, active_carrot {self.active_carrot}")
         if 150 > min_desire_speed_kph > (v_ego_kph + 2) and lead_one:  # 有前车，巡航速度有效，当前速度比巡航速度小2，说明无法进行加速
           speed_up_enable = False
 
@@ -967,53 +967,53 @@ class CarrotServ:
 
         left_bsd = (True if "left" in atc_type else False) if atc_left_right_bsd else (True if driver_left_bsd else False)
         if left_bsd:  # 左变道受阻
-          print("======================================")
+          cloudlog.info("======================================")
           if radar_lf_drel is not None and radar_lf_vrel is not None:
             self.lf_drel = radar_lf_drel
             self.lf_vrel = radar_lf_vrel
-            print(f"radar: lf_drel {self.lf_drel * 0.001:.1f} m, lf_vrel {self.lf_vrel*3.6:.1f} km/h")
+            cloudlog.info(f"radar: lf_drel {self.lf_drel * 0.001:.1f} m, lf_vrel {self.lf_vrel*3.6:.1f} km/h")
           if self.lf_drel is not None and self.lf_vrel is not None and self.lb_drel is not None and self.lb_vrel is not None:  # 前后均有车
             delta_v = self.compute_delta_v_for_front_rear(self.lf_drel, self.lf_vrel, self.lb_drel, self.lb_vrel, v_ego, speed_up_enable, decel_priority)
-            print(f"lf_drel {self.lf_drel*0.001:.1f} m, lf_vrel {self.lf_vrel*3.6:.1f} km/h, lb_drel {self.lb_drel*0.001:.1f} m, lb_vrel {self.lb_vrel*3.6:.1f} km/h")
+            cloudlog.info(f"lf_drel {self.lf_drel*0.001:.1f} m, lf_vrel {self.lf_vrel*3.6:.1f} km/h, lb_drel {self.lb_drel*0.001:.1f} m, lb_vrel {self.lb_vrel*3.6:.1f} km/h")
           elif self.lf_drel is not None and self.lf_vrel is not None:  # 前方有车
             if (v_ego + self.lf_vrel) > 2: #目标为非静止车辆或者非对向车辆
               delta_v = self.compute_delta_v_for_front(self.lf_drel, self.lf_vrel, v_ego, speed_up_enable, decel_priority)
-              print(f"lf_drel {self.lf_drel*0.001:.1f} m, lf_vrel {self.lf_vrel*3.6:.1f} km/h")
+              cloudlog.info(f"lf_drel {self.lf_drel*0.001:.1f} m, lf_vrel {self.lf_vrel*3.6:.1f} km/h")
             else:
-              print(f"lf_vrel({self.lf_vrel:.1f}) too large, v_ego({v_ego:.1f})")
+              cloudlog.info(f"lf_vrel({self.lf_vrel:.1f}) too large, v_ego({v_ego:.1f})")
           elif self.lb_drel is not None and self.lb_vrel is not None:  # 后方有车
             if (v_ego + self.lb_vrel) > 2:  # 目标为非静止车辆或者非对向车辆
               delta_v = self.compute_delta_v_for_rear(self.lb_drel, self.lb_vrel, v_ego, speed_up_enable, decel_priority)
-              print(f"lb_drel {self.lb_drel*0.001:.1f} m, lb_vrel {self.lb_vrel*3.6:.1f} km/h")
+              cloudlog.info(f"lb_drel {self.lb_drel*0.001:.1f} m, lb_vrel {self.lb_vrel*3.6:.1f} km/h")
             else:
-              print(f"lb_vrel({self.lb_vrel:.1f}) too large, v_ego({v_ego:.1f})")
+              cloudlog.info(f"lb_vrel({self.lb_vrel:.1f}) too large, v_ego({v_ego:.1f})")
         else:  # 右变道受阻
-          print("======================================")
+          cloudlog.info("======================================")
           if radar_rf_drel is not None and radar_rf_vrel is not None:
             self.rf_drel = radar_rf_drel
             self.rf_vrel = radar_rf_vrel
-            print(f"radar: rf_drel {self.rf_drel * 0.001:.1f} m, rf_vrel {self.rf_vrel*3.6:.1f} m/h")
+            cloudlog.info(f"radar: rf_drel {self.rf_drel * 0.001:.1f} m, rf_vrel {self.rf_vrel*3.6:.1f} m/h")
           if self.rf_drel is not None and self.rf_vrel is not None and self.rb_drel is not None and self.rb_vrel is not None:  # 前后均有车
             delta_v = self.compute_delta_v_for_front_rear(self.rf_drel, self.rf_vrel, self.rb_drel, self.rb_vrel, v_ego, speed_up_enable, decel_priority)
-            print(f"rf_drel {self.rf_drel*0.001:.1f} m, rf_vrel {self.rf_vrel*3.6:.1f} km/h, rb_drel {self.rb_drel*0.001:.1f} m, rb_vrel {self.rb_vrel*3.6:.1f} km/h")
+            cloudlog.info(f"rf_drel {self.rf_drel*0.001:.1f} m, rf_vrel {self.rf_vrel*3.6:.1f} km/h, rb_drel {self.rb_drel*0.001:.1f} m, rb_vrel {self.rb_vrel*3.6:.1f} km/h")
           elif self.rf_drel is not None and self.rf_vrel is not None:  # 前方有车，后方无车
             if (v_ego + self.rf_vrel) > 2:  # 目标为非静止车辆或者非对向车辆
               delta_v = self.compute_delta_v_for_front(self.rf_drel, self.rf_vrel, v_ego, speed_up_enable, decel_priority)
-              print(f"rf_drel {self.rf_drel*0.001:.1f} m, rf_vrel {self.rf_vrel*3.6:.1f} km/h")
+              cloudlog.info(f"rf_drel {self.rf_drel*0.001:.1f} m, rf_vrel {self.rf_vrel*3.6:.1f} km/h")
             else:
-              print(f"rf_vrel({self.rf_vrel:.1f}) too large, v_ego({v_ego:.1f})")
+              cloudlog.info(f"rf_vrel({self.rf_vrel:.1f}) too large, v_ego({v_ego:.1f})")
           elif self.rb_drel is not None and self.rb_vrel is not None:  # 前方无车，后方有车
             if (v_ego + self.rb_vrel) > 2:  # 目标为非静止车辆或者非对向车辆
               delta_v = self.compute_delta_v_for_rear(self.rb_drel, self.rb_vrel, v_ego, speed_up_enable, decel_priority)
-              print(f"rb_drel {self.rb_drel*0.001:.1f} m, rb_vrel {self.rb_vrel*3.6:.1f} km/h")
+              cloudlog.info(f"rb_drel {self.rb_drel*0.001:.1f} m, rb_vrel {self.rb_vrel*3.6:.1f} km/h")
             else:
-              print(f"rb_vrel({self.rb_vrel:.1f}) too large, v_ego({v_ego:.1f})")
+              cloudlog.info(f"rb_vrel({self.rb_vrel:.1f}) too large, v_ego({v_ego:.1f})")
 
         if delta_v is not None:
-          print("======================================")
+          cloudlog.info("======================================")
           delta_v *= 3.6  # 换成km/h
-          print(f"delta_v {delta_v:.1f} km/h, v_cruise {v_cruise_kph:.1f}km/h, lead {lead_one}")
-          print(f"atc_desired {atc_desired:.1f} km/h, v_ego_kph {v_ego_kph:.1f} km/h")
+          cloudlog.info(f"delta_v {delta_v:.1f} km/h, v_cruise {v_cruise_kph:.1f}km/h, lead {lead_one}")
+          cloudlog.info(f"atc_desired {atc_desired:.1f} km/h, v_ego_kph {v_ego_kph:.1f} km/h")
           # 限制范围
           if self.active_carrot >= 2: #开了导航
             speed_max = min(140., self.nRoadLimitSpeed * np.interp(self.nRoadLimitSpeed, [30, 60, 100, 120], [2.0, 1.4, 1.3, 1.17]))
@@ -1024,18 +1024,18 @@ class CarrotServ:
           else: #公路
             speed_max = 85
             speed_min = 25
-          print(f"max speed {speed_max:.1f} km/h, min speed {speed_min:.1f} km/h")
+          cloudlog.info(f"max speed {speed_max:.1f} km/h, min speed {speed_min:.1f} km/h")
           # 初始化当前速度状态
           if self.atc_speed_delta is None:
             self.atc_speed_delta = 0
             self.bsd_v_ego_kph = v_ego_kph #保存原始速度
           # 限制每次循环增量(要求2秒内加减速到位)
           delta_v_applied = delta_v*DT_NAV/2
-          print(f"delta_v step {delta_v_applied:.1f} km/h, org v_ego_kph {self.bsd_v_ego_kph:.1f} km/h")
+          cloudlog.info(f"delta_v step {delta_v_applied:.1f} km/h, org v_ego_kph {self.bsd_v_ego_kph:.1f} km/h")
           # 限制最大的加减速的量 和 最终请求速度
           self.atc_speed_delta = np.clip(self.atc_speed_delta + delta_v_applied, -abs(delta_v), abs(delta_v))
           atc_desired = np.clip(self.atc_speed_delta + self.bsd_v_ego_kph, speed_min, speed_max)
-          print(f"final atc_desired {atc_desired:.1f} km/h, total delta {self.atc_speed_delta:.1f} km/h")
+          cloudlog.info(f"final atc_desired {atc_desired:.1f} km/h, total delta {self.atc_speed_delta:.1f} km/h")
           if self.atc_speed_delta > 0:
             atc_speed_up = 1 if atc_left_right_bsd else 2
             self.bsd_speed_keep_time = int(2 / DT_NAV)
@@ -1078,28 +1078,28 @@ class CarrotServ:
           else:
             self.atc_speed_delta = 0
 
-          print(f"v_ego_restore {v_ego_restore:.1f} km/h, v_ego org {self.bsd_v_ego_kph:.1f} km/h")
+          cloudlog.info(f"v_ego_restore {v_ego_restore:.1f} km/h, v_ego org {self.bsd_v_ego_kph:.1f} km/h")
 
           if self.atc_speed_delta == 0:
             self.atc_speed_delta = None
             self.bsd_v_ego_kph = None
             self.atc_speed_delta_new = None
-            print("Clear self.atc_speed_delta")
+            cloudlog.info("Clear self.atc_speed_delta")
           else:
             atc_desired = np.clip(self.atc_speed_delta + v_ego_restore, 25, 120)
             if self.atc_speed_delta > 0:
               atc_speed_up = 1
-            print(f"restore atc_desired {atc_desired:.1f} km/h, total delta {self.atc_speed_delta:.1f} km/h")
+            cloudlog.info(f"restore atc_desired {atc_desired:.1f} km/h, total delta {self.atc_speed_delta:.1f} km/h")
         else: #之前是减速，现在直接一步恢复到位
           self.atc_speed_delta = None
           self.bsd_v_ego_kph = None
           self.atc_speed_delta_new = None
-          print("Clear self.atc_speed_delta")
+          cloudlog.info("Clear self.atc_speed_delta")
       elif self.atc_speed_delta is not None or self.bsd_v_ego_kph is not None:
         self.atc_speed_delta = None
         self.bsd_v_ego_kph = None
         self.atc_speed_delta_new = None
-        print("Clear self.atc_speed_delta")
+        cloudlog.info("Clear self.atc_speed_delta")
 
     if (self.showDebugLog & 1) > 0 and check_steer:
       debugText = (f"***atc info: type=({x_turn_info}){atc_type_org},{atc_type},desire_speed={atc_desired:.1f},xdist={x_dist_to_turn:.1f},max_xdist={self.xDistToTurnMax:.1f}(cnt:{self.xDistToTurnMaxCnt})," +
@@ -1107,7 +1107,7 @@ class CarrotServ:
                    f"[fork_dist_offset={fork_dist_offset:.1f},nav_fork_dist={do_fork_nav_dist:.1f},dec_dist={do_speed_decal_dist:.1f}]," +
                    f"atc_speed={atc_speed_org:.1f},{atc_speed:.1f},fork keep:{self.fork_speed_keep_time:.1f}s,{self.atc_speed_decal:.1f}km/h,paused={self.atc_paused}"
                    )
-      print(debugText)
+      cloudlog.info(debugText)
 
     # 协同模式 + 车机在线：保留转弯/匝道速度规划，但不发布自主转向类型，
     # 避免与车机意图叠加。车机失联时自动回退 C3 自主。
@@ -1143,7 +1143,7 @@ class CarrotServ:
     if "kisawazeroadspdlimit" in data:
       road_limit_speed = data["kisawazeroadspdlimit"]
       if road_limit_speed > 0:
-        print(f"kisawazeroadspdlimit: {road_limit_speed} km/h")
+        cloudlog.info(f"kisawazeroadspdlimit: {road_limit_speed} km/h")
         if not self.is_metric:
           road_limit_speed *= CV.MPH_TO_KPH
         self.nRoadLimitSpeed = road_limit_speed
@@ -1152,7 +1152,7 @@ class CarrotServ:
     if "kisawazeendalert" in data:
       pass
     if "kisawazeroadname" in data:
-      print(f"kisawazeroadname: {data['kisawazeroadname']}")
+      cloudlog.info(f"kisawazeroadname: {data['kisawazeroadname']}")
       self.szPosRoadName = data["kisawazeroadname"]
     if "kisawazereportid" in data and "kisawazealertdist" in data:
       id_str = data["kisawazereportid"]
@@ -1162,7 +1162,7 @@ class CarrotServ:
       distance = int(match.group(1)) if match else 0
       if not self.is_metric:
         distance = int(distance * 0.3048)
-      print(f"{id_str}: {distance} m")
+      cloudlog.info(f"{id_str}: {distance} m")
       xSpdType = -1
       if 'camera' in id_str:
         xSpdType = 101    # 101: waze speed cam, 100: police
@@ -1550,25 +1550,25 @@ class CarrotServ:
     if abs(diff) < datetime.timedelta(seconds=10) and not no_timezone:
       return
 
-    print(f"Setting time to {new_time}, diff={diff}")
+    cloudlog.info(f"Setting time to {new_time}, diff={diff}")
     if os.path.exists(localtime_path) or os.path.islink(localtime_path):
         try:
             subprocess.run(["sudo", "rm", "-f", localtime_path], check=True)
-            print(f"Removed existing file or link: {localtime_path}")
+            cloudlog.info(f"Removed existing file or link: {localtime_path}")
         except subprocess.CalledProcessError as e:
-            print(f"Error removing {localtime_path}: {e}")
+            cloudlog.info(f"Error removing {localtime_path}: {e}")
             return
     try:
         subprocess.run(["sudo", "ln", "-s", zoneinfo_path, localtime_path], check=True)
-        print(f"Timezone successfully set to: {timezone}")
+        cloudlog.info(f"Timezone successfully set to: {timezone}")
     except subprocess.CalledProcessError as e:
-        print(f"Failed to set timezone to {timezone}: {e}")
+        cloudlog.info(f"Failed to set timezone to {timezone}: {e}")
 
 
     try:
       subprocess.run(["date", "-u", "-s", new_time.strftime("%Y-%m-%d %H:%M:%S")], check=True)
     except subprocess.CalledProcessError:
-      print("timed.failed_setting_time")
+      cloudlog.info("timed.failed_setting_time")
 
   def update(self, json, control_trusted=False):
     if json is None:
@@ -1692,5 +1692,5 @@ class CarrotServ:
         self.last_update_gps_time_phone = self.last_calculate_gps_time = now
         self.gps_accuracy_phone = float(json.get("accuracy", 0))
         self.nPosSpeed = float(json.get("gps_speed", 0))
-        print(f"phone gps: {self.vpPosPointLatNavi}, {self.vpPosPointLonNavi}, {self.gps_accuracy_phone}, {self.nPosSpeed}")
+        cloudlog.info(f"phone gps: {self.vpPosPointLatNavi}, {self.vpPosPointLonNavi}, {self.gps_accuracy_phone}, {self.nPosSpeed}")
 

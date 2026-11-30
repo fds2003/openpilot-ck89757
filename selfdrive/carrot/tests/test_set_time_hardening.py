@@ -55,7 +55,7 @@ def _stub_env(localtime_size=None, localtime_exists=False, localtime_islink=Fals
       isfile=lambda p: True,  # set_time 的 zoneinfo 实体核查（P1-4）
     ),
   )
-  cloudlog_stub = types.SimpleNamespace(warning=lambda *a, **k: None)
+  cloudlog_stub = types.SimpleNamespace(warning=lambda *a, **k: None, info=lambda *a, **k: None)
   return calls, fake_run, os_stub, cloudlog_stub
 
 

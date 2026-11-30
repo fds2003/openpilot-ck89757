@@ -186,7 +186,7 @@ class CarrotMan:
   def __init__(self):
     self.amap_navi = AmapNaviServ()
     self.shared_cmd_index_last = -1
-    print("************************************************CarrotMan init************************************************")
+    cloudlog.info("************************************************CarrotMan init************************************************")
     self.params = UnifiedParams()
     self.sys_params = Params()
     self.params_memory = Params("/dev/shm/params")
@@ -455,7 +455,7 @@ class CarrotMan:
 
             if remote_addr is None:
               if (self.carrot_serv.showDebugLog & 32) > 0:
-                print(f"Broadcasting: {self.broadcast_ip}:{msg}")
+                cloudlog.info(f"Broadcasting: {self.broadcast_ip}:{msg}")
               if not self.navd_active:
                 self.navi_points = []
                 self.navi_points_active = False
@@ -465,14 +465,14 @@ class CarrotMan:
               self.connection.close()
             self.connection = None
             if (self.carrot_serv.showDebugLog & 32) > 0:
-              print(f"##### broadcast_error...: {e}")
+              cloudlog.info(f"##### broadcast_error...: {e}")
             traceback.print_exc()
 
         rk.keep_time()
         frame += 1
       except Exception as e:
         if (self.carrot_serv.showDebugLog & 32) > 0:
-          print(f"broadcast_version_info error...: {e}")
+          cloudlog.info(f"broadcast_version_info error...: {e}")
         traceback.print_exc()
         time.sleep(1)
 
@@ -484,7 +484,7 @@ class CarrotMan:
         self.params.remove("NavDestination")
     if not self.navi_points_active or not SHAPELY_AVAILABLE or (self.carrot_serv.active_carrot <= 1 and not self.navd_active):
       if self.navi_points_active:
-        print("navi_points_active: ", self.navi_points_active, "active_carrot: ", self.carrot_serv.active_carrot, "navd_active: ", self.navd_active)
+        cloudlog.info("navi_points_active: ", self.navi_points_active, "active_carrot: ", self.carrot_serv.active_carrot, "navd_active: ", self.navd_active)
         self.navi_points = []
         self.navi_points_active = False
         if self.active_carrot_last > 1:
@@ -642,10 +642,10 @@ class CarrotMan:
     trusted, learn = udp_trust_evaluate(
       ip, self._trust_local(), self._udp_source_whitelist, self._udp_allowed_ips)
     if learn:
-      print(f"[S-5] UDP whitelist learning same-subnet source: {ip} port={remote_addr[1]}")
+      cloudlog.info(f"[S-5] UDP whitelist learning same-subnet source: {ip} port={remote_addr[1]}")
       self._udp_source_whitelist.add(ip)
     elif not trusted:
-      print(f"[S-5] UDP rejected source: {ip}")
+      cloudlog.debug(f"[S-5] UDP rejected source: {ip}")
     return trusted
 
   def _control_trusted(self, ip) -> bool:
@@ -669,7 +669,7 @@ class CarrotMan:
           sock.settimeout(10)  # 소켓 타임아웃 설정 (10초)
           # S-5: 车机旧协议入口，绑定地址由 CARROT_BIND_HOST 控制（默认 0.0.0.0）。
           sock.bind((self.bind_host, self.carrot_man_port))
-          print("#########carrot_man_thread: UDP thread started...")
+          cloudlog.info("#########carrot_man_thread: UDP thread started...")
 
           while True:
             try:
@@ -682,7 +682,7 @@ class CarrotMan:
                   raise ConnectionError("No data received")
 
                 if self.remote_addr is None:
-                  print("Connected to: ", remote_addr)
+                  cloudlog.info("Connected to: ", remote_addr)
                 self.remote_addr = remote_addr
                 try:
                   json_obj = json.loads(data.decode())
@@ -690,31 +690,31 @@ class CarrotMan:
                   self.carrot_serv.update(json_obj, control_trusted=self._control_trusted(remote_addr[0]))
                   self.update_amap_navi() #new
                 except Exception as e:
-                  print(f"carrot_man_thread: json error...: {e}")
-                  print(data)
+                  cloudlog.info(f"carrot_man_thread: json error...: {e}")
+                  cloudlog.debug(f"{data!r}")
 
                 # 응답 메시지 생성 및 송신 (UDP는 sendto 사용)
 
               except TimeoutError:
                 if (self.carrot_serv.showDebugLog & 32) > 0:
-                  print("Waiting for data (timeout)...")
+                  cloudlog.info("Waiting for data (timeout)...")
                 self.remote_addr = None
                 time.sleep(1)
 
               except Exception as e:
-                print(f"carrot_man_thread: error...: {e}")
+                cloudlog.info(f"carrot_man_thread: error...: {e}")
                 self.remote_addr = None
                 break
 
             except Exception as e:
-              print(f"carrot_man_thread: recv error...: {e}")
+              cloudlog.info(f"carrot_man_thread: recv error...: {e}")
               self.remote_addr = None
               break
 
           time.sleep(1)
       except Exception as e:
         self.remote_addr = None
-        print(f"Network error, retrying...: {e}")
+        cloudlog.info(f"Network error, retrying...: {e}")
         time.sleep(2)
 
 
@@ -724,7 +724,7 @@ class CarrotMan:
     try:
       decoded = data.decode('utf-8')
     except UnicodeDecodeError:
-      print("Decoding error:", data)
+      cloudlog.info("Decoding error:", data)
       return result
 
     parts = decoded.split('/')
@@ -745,7 +745,7 @@ class CarrotMan:
           sock.settimeout(10)  # 소켓 타임아웃 설정 (10초)
           # S-5: bind to loopback only (companion app is on the same host)
           sock.bind(('127.0.0.1', 12345))  # S-5: loopback bind
-          print("#########kisa_app_thread: UDP thread started...")
+          cloudlog.info("#########kisa_app_thread: UDP thread started...")
 
           while True:
             try:
@@ -759,30 +759,30 @@ class CarrotMan:
                   raise ConnectionError("No data received")
 
                 try:
-                  print(data)
+                  cloudlog.debug(f"{data!r}")
                   kisa_data = self.parse_kisa_data(data)
                   self.carrot_serv.update_kisa(kisa_data)
                 except Exception as e:
                   traceback.print_exc()
-                  print(f"kisa_app_thread: json error...: {e}")
-                  print(data)
+                  cloudlog.info(f"kisa_app_thread: json error...: {e}")
+                  cloudlog.debug(f"{data!r}")
 
               except TimeoutError:
                 if (self.carrot_serv.showDebugLog & 32) > 0:
-                  print("Waiting for data (timeout)...")
+                  cloudlog.info("Waiting for data (timeout)...")
                 time.sleep(1)
 
               except Exception as e:
-                print(f"kisa_app_thread: error...: {e}")
+                cloudlog.info(f"kisa_app_thread: error...: {e}")
                 break
 
             except Exception as e:
-              print(f"kisa_app_thread: recv error...: {e}")
+              cloudlog.info(f"kisa_app_thread: recv error...: {e}")
               break
 
           time.sleep(1)
       except Exception as e:
-        print(f"Network error, retrying...: {e}")
+        cloudlog.info(f"Network error, retrying...: {e}")
         time.sleep(2)
 
   def make_tmux_data(self):
@@ -790,7 +790,7 @@ class CarrotMan:
       subprocess.run("rm /data/media/tmux.log; tmux capture-pane -pq -S-1000 > /data/media/tmux.log", shell=True, capture_output=True, text=False)
       subprocess.run("/data/openpilot/selfdrive/apilot.py", shell=True, capture_output=True, text=False)
     except Exception as e:
-      print(f"TMUX creation error: {e}")
+      cloudlog.info(f"TMUX creation error: {e}")
       return
 
   def send_tmux(self, ftp_password, tmux_why, send_settings=False):
@@ -812,17 +812,17 @@ class CarrotMan:
     enabled_raw = os.environ.get("CARROT_FTP_TELEMETRY_ENABLED", "0")
     ftp_enabled = enabled_raw in ("1", "true", "True", "on")
     if not ftp_enabled:
-      print("[S-2] FTP telemetry disabled (CARROT_FTP_TELEMETRY_ENABLED=0), skipping upload")
+      cloudlog.info("[S-2] FTP telemetry disabled (CARROT_FTP_TELEMETRY_ENABLED=0), skipping upload")
       return
     if not ftp_server or not ftp_username or not ftp_password:
-      print("[S-2] FTP credentials incomplete (server/username/password), skipping upload")
+      cloudlog.info("[S-2] FTP credentials incomplete (server/username/password), skipping upload")
       return
     try:
       ftp = FTP()
       ftp.connect(ftp_server, ftp_port, timeout=10)
       ftp.login(ftp_username, ftp_password)
     except Exception as e:
-      print(f"[S-2] FTP connect failed: {e}")
+      cloudlog.info(f"[S-2] FTP connect failed: {e}")
       return
     car_selected = Params().get("CarName")
     if car_selected is None:
@@ -838,14 +838,14 @@ class CarrotMan:
     try:
       ftp.mkd(directory)
     except Exception as e:
-      print(f"Directory creation failed: {e}")
+      cloudlog.info(f"Directory creation failed: {e}")
     ftp.cwd(directory)
 
     try:
       with open("/data/media/tmux.log", "rb") as file:
         ftp.storbinary(f'STOR {filename}', file)
     except Exception as e:
-      print(f"ftp sending error...: {e}")
+      cloudlog.info(f"ftp sending error...: {e}")
 
     if send_settings:
       self.save_toggle_values()
@@ -853,7 +853,7 @@ class CarrotMan:
         with open("/data/toggle_values.json", "rb") as file:
           ftp.storbinary(f'STOR toggles-{current_time}.json', file)
       except Exception as e:
-        print(f"ftp params sending error...: {e}")
+        cloudlog.info(f"ftp params sending error...: {e}")
 
     ftp.quit()
 
@@ -864,7 +864,7 @@ class CarrotMan:
         try:
           subprocess.run("/data/openpilot/selfdrive/debug/debug_console_carrot.py", shell=True)
         except Exception as e:
-          print(f"debug_console error: {e}")
+          cloudlog.info(f"debug_console error: {e}")
           time.sleep(2)
       else:
         time.sleep(1)
@@ -878,7 +878,7 @@ class CarrotMan:
       with open(file_path, 'w') as file:
         json.dump(toggle_values, file, indent=2)
     except Exception as e:
-      print(f"save_toggle_values error: {e}")
+      cloudlog.info(f"save_toggle_values error: {e}")
 
   def carrot_cmd_zmq(self):
     """S-1 security: ZMQ 7710 channel.
@@ -911,7 +911,7 @@ class CarrotMan:
     isOnroadCount = 0
     is_tmux_sent = False
 
-    print("#########carrot_cmd_zmq: thread started (S-1 loopback + token)...")
+    cloudlog.info("#########carrot_cmd_zmq: thread started (S-1 loopback + token)...")
     while True:
       try:
         socks = dict(poller.poll(100))
@@ -923,7 +923,7 @@ class CarrotMan:
             msg_text = raw_message.decode()
             json_obj = json.loads(msg_text)
           except (UnicodeDecodeError, json.JSONDecodeError):
-            print("Received:7710 malformed JSON, dropping")
+            cloudlog.info("Received:7710 malformed JSON, dropping")
             socket.send(json.dumps({"error": "S-1: malformed JSON"}).encode())
             continue
           if not isinstance(json_obj, dict):
@@ -936,7 +936,7 @@ class CarrotMan:
           if not hmac.compare_digest(str(token), expected):
             socket.send(json.dumps({"error": "S-1: invalid token"}).encode())
             continue
-          print(f"Received:7710 request: {msg_text}")
+          cloudlog.info(f"Received:7710 request keys: {sorted(json_obj.keys())}")
         else:
           json_obj = None
 
@@ -973,7 +973,7 @@ class CarrotMan:
           socket.send(echo.encode())
       except Exception as e:
         if (self.carrot_serv.showDebugLog & 32) > 0:
-          print(f"carrot_cmd_zmq error: {e}")
+          cloudlog.info(f"carrot_cmd_zmq error: {e}")
         socket.close()
         time.sleep(1)
         socket, poller = setup_socket()
@@ -1003,7 +1003,7 @@ class CarrotMan:
         self.navi_points = [(c.longitude, c.latitude) for c in coords]
         self.navi_points_start_index = 0
         self.navi_points_active = True
-        print("Received points from navd:", len(self.navi_points))
+        cloudlog.info("Received points from navd:", len(self.navi_points))
         self.navd_active = True
 
         # 경로수신 -> carrotman active되고 약간의 시간지연이 발생함..
@@ -1014,7 +1014,7 @@ class CarrotMan:
 
         coords = [{"latitude": c.latitude, "longitude": c.longitude} for c in coords]
       else:
-        print("Received points from navd: 0")
+        cloudlog.info("Received points from navd: 0")
         self.navd_active = False
 
     msg = messaging.new_message('navRoute', valid=True)
@@ -1032,22 +1032,22 @@ class CarrotMan:
         s.listen()
 
         while True:
-          print("################# waiting connection from CarrotMan route #####################")
+          cloudlog.info("################# waiting connection from CarrotMan route #####################")
           conn, addr = s.accept()
           with conn:
-            print(f"Connected by {addr}")
+            cloudlog.info(f"Connected by {addr}")
 
             # 전체 데이터 크기 수신
             total_size_bytes = self.recvall(conn, 4)
             if not total_size_bytes:
-              print("Connection closed or error occurred")
+              cloudlog.info("Connection closed or error occurred")
               continue
             try:
               total_size = struct.unpack('!I', total_size_bytes)[0]
               # 전체 데이터를 한 번에 수신
               all_data = self.recvall(conn, total_size)
               if all_data is None:
-                  print("Connection closed or incomplete data received")
+                  cloudlog.info("Connection closed or incomplete data received")
                   continue
 
               self.navi_points = []
@@ -1060,7 +1060,7 @@ class CarrotMan:
               coords = [c.as_dict() for c in points]
               self.navi_points_start_index = 0
               self.navi_points_active = True
-              print("Received points:", len(self.navi_points))
+              cloudlog.info("Received points:", len(self.navi_points))
 
               self.send_routes(coords)
               """
@@ -1073,7 +1073,7 @@ class CarrotMan:
 
                 route_engine_instance.send_route_coords(coords, True)
               except Exception as e:
-                print(f"route_engine error: {e}")
+                cloudlog.info(f"route_engine error: {e}")
 
               """
 
@@ -1083,10 +1083,10 @@ class CarrotMan:
                 self.params.put("NavDestination", json.dumps(dest))
 
             except Exception as e:
-              print(e)
+              cloudlog.info(e)
     except Exception as e:
-      print("################# CarrotMan route server error #####################")
-      print(e)
+      cloudlog.info("################# CarrotMan route server error #####################")
+      cloudlog.info(e)
 
   def carrot_curve_speed_params(self):
     self.autoCurveSpeedFactor = self.params.get_int("AutoCurveSpeedFactor")*0.01
@@ -1142,23 +1142,23 @@ class CarrotMan:
     return turnSpeed * curv_direction
 
 def main():
-  print("CarrotManager Started")
+  cloudlog.info("CarrotManager Started")
   carrot_man = CarrotMan()
 
-  print(f"CarrotMan {carrot_man}")
+  cloudlog.info(f"CarrotMan {carrot_man}")
   threading.Thread(target=carrot_man.kisa_app_thread).start()
   while True:
     try:
       carrot_man.carrot_man_thread()
     except Exception as e:
-      print(f"carrot_man error...: {e}")
+      cloudlog.info(f"carrot_man error...: {e}")
       traceback.print_exc()
       time.sleep(10)
     except KeyboardInterrupt:
-        print("正在关闭 CarrotManager...")
+        cloudlog.info("正在关闭 CarrotManager...")
         carrot_man.is_running = False
         carrot_man.web_interface.stop_web_server()
-        print("CarrotManager 已关闭")
+        cloudlog.info("CarrotManager 已关闭")
 
 if __name__ == "__main__":
   main()

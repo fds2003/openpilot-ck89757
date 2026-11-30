@@ -162,7 +162,13 @@ class TestRadardOverpassTracker(unittest.TestCase):
   def _make_radard(self):
     fake_cloudlog = types.SimpleNamespace(warning=lambda *a, **kw: None)
     rd = types.SimpleNamespace(_overpass_tracker={}, _overpass_frame=0)
-    rd._lead_position_key = staticmethod(lambda drel, yrel: (round(float(drel), 1), round(float(yrel), 1)))
+    # P1-1: 键与继承逻辑均为生产实现（不硬编码键格式）
+    rd._lead_position_key = staticmethod(_extract_method(
+      "selfdrive/controls/radard.py", "RadarD", "_lead_position_key"))
+    fn_inherit = _extract_method(
+      "selfdrive/controls/radard.py", "RadarD", "_inherit_stable_count",
+      {"cloudlog": fake_cloudlog})
+    rd._inherit_stable_count = types.MethodType(fn_inherit, rd)
     fn_update = _extract_method(
       "selfdrive/controls/radard.py",
       "RadarD",
@@ -180,7 +186,7 @@ class TestRadardOverpassTracker(unittest.TestCase):
       rd._overpass_frame = frame
       self.assertFalse(rd._update_overpass_tracker(track))
       self.assertFalse(rd._update_overpass_tracker(track))
-    key = (30.0, 0.0)
+    key = rd._lead_position_key(30.0, 0.0)
     self.assertEqual(rd._overpass_tracker[key]["stable_count"], 3)
 
   def test_stale_overpass_entries_pruned(self):
@@ -190,10 +196,11 @@ class TestRadardOverpassTracker(unittest.TestCase):
     track = types.SimpleNamespace(dRel=30.0, vLead=0.0, yRel=0.0, identifier=1)
     rd._overpass_frame = 1
     rd._update_overpass_tracker(track)
-    self.assertIn((30.0, 0.0), rd._overpass_tracker)
+    key = rd._lead_position_key(30.0, 0.0)
+    self.assertIn(key, rd._overpass_tracker)
     rd._overpass_frame = 25
     rd._prune_overpass_tracker()
-    self.assertNotIn((30.0, 0.0), rd._overpass_tracker)
+    self.assertNotIn(key, rd._overpass_tracker)
 
 
 class TestAmapNaviLockCompleteness(unittest.TestCase):

@@ -780,10 +780,10 @@ class AmapNaviServ:
     trusted, learn = udp_trust_evaluate(
       ip, self._trust_local(), self._udp_source_whitelist, self._udp_allowed_ips)
     if learn:
-      print(f"[S-4] UDP whitelist learning same-subnet source: {ip}")
+      cloudlog.info(f"[S-4] UDP whitelist learning same-subnet source: {ip}")
       self._udp_source_whitelist.add(ip)
     elif not trusted:
-      print(f"[S-4] UDP rejected source: {ip}")
+      cloudlog.debug(f"[S-4] UDP rejected source: {ip}")
     return trusted
 
   def _discovery_responder_thread(self):
@@ -795,7 +795,7 @@ class AmapNaviServ:
         # S-4: 绑定地址由 CARROT_BIND_HOST 控制（默认 0.0.0.0）
         s.bind((self.bind_host, 4210))
       except Exception as e:
-        print(f"Discovery bind 4210 error: {e}")
+        cloudlog.info(f"Discovery bind 4210 error: {e}")
         return
       while True:
         try:
@@ -854,7 +854,7 @@ class AmapNaviServ:
         # S-4: 绑定地址由 CARROT_BIND_HOST 控制（默认 0.0.0.0）
         s.bind((self.bind_host, self.navi_remote_port))
       except Exception as e:
-        print(f"Cmd bind {self.navi_remote_port} error: {e}")
+        cloudlog.info(f"Cmd bind {self.navi_remote_port} error: {e}")
         return
       while True:
         try:
@@ -872,7 +872,7 @@ class AmapNaviServ:
       try:
         s.bind((self.bind_host, self.traffic_light_port))
       except Exception as e:
-        print(f"traffic light bind {self.traffic_light_port} error: {e}")
+        cloudlog.info(f"traffic light bind {self.traffic_light_port} error: {e}")
         return
       while True:
         try:
@@ -997,7 +997,7 @@ class AmapNaviServ:
                   right_lidar_id += 1
 
             except Exception as e:
-                print(f"deal client {ip} failed: {e}")
+                cloudlog.info(f"deal client {ip} failed: {e}")
           # ===========================================================================
 
           # 更新雷达盲区状态
@@ -1034,7 +1034,7 @@ class AmapNaviServ:
         rk.keep_time()
 
       except Exception as e:
-        print(f"_data_deal_thread error: {e}")
+        cloudlog.info(f"_data_deal_thread error: {e}")
         time.sleep(1)
   # ----------------------
   # LANE 接收线程（修改：初始化 client_active）
@@ -1044,7 +1044,7 @@ class AmapNaviServ:
       sock.settimeout(3)
       # S-4: 绑定地址由 CARROT_BIND_HOST 控制（默认 0.0.0.0）
       sock.bind((self.bind_host, self.lane_port))
-      print("lane receive thread started...")
+      cloudlog.info("lane receive thread started...")
       while True:
         try:
           data, addr = sock.recvfrom(4096)
@@ -1078,15 +1078,15 @@ class AmapNaviServ:
               if device == "app":
                 self.app_addr = addr
           except Exception as e:
-            print(f"_lane_recv_thread: json error...: {e}")
-            print(data)
+            cloudlog.info(f"_lane_recv_thread: json error...: {e}")
+            cloudlog.debug(f"{data!r}")
 
         except socket.timeout:
           reset_lane_shadow(self.shared_data)
           self.lane_online = False
           continue
         except Exception as e:
-          print(f"lane recv error: {e}")
+          cloudlog.info(f"lane recv error: {e}")
           time.sleep(1)
 
   # ----------------------
@@ -1097,7 +1097,7 @@ class AmapNaviServ:
       sock.settimeout(10)
       # S-4: 绑定地址由 CARROT_BIND_HOST 控制（默认 0.0.0.0）
       sock.bind((self.bind_host, self.listen_port))
-      print("UDP receive thread started...")
+      cloudlog.info("UDP receive thread started...")
       while True:
         try:
           data, addr = sock.recvfrom(4096)
@@ -1120,7 +1120,7 @@ class AmapNaviServ:
         except socket.timeout:
           continue
         except Exception as e:
-          print(f"UDP recv error: {e}")
+          cloudlog.info(f"UDP recv error: {e}")
           time.sleep(1)
 
   # ----------------------
@@ -1141,10 +1141,10 @@ class AmapNaviServ:
               # 删除队列和标记
               del self.client_queues[ip]
               del self.client_active[ip]
-              print(f"Client worker {ip} exiting (inactive).")
+              cloudlog.info(f"Client worker {ip} exiting (inactive).")
               break
       except Exception as e:
-        print(f"Client worker {ip} error: {e}")
+        cloudlog.info(f"Client worker {ip} error: {e}")
 
   # ----------------------
   # 单条数据解析与状态更新
@@ -1161,7 +1161,7 @@ class AmapNaviServ:
       self._update_command(json_obj, ip)
       self._update_control(json_obj, ip, old_info, now)
       self._update_sensors(json_obj, ip, old_info, now)
-      if (self.shared_data.showDebugLog & 32) > 0: print(f"receive: {json_obj}")
+      if (self.shared_data.showDebugLog & 32) > 0: cloudlog.debug(f"receive: {json_obj}")
     except (json.JSONDecodeError, UnicodeDecodeError):
       # Q-7: 坏包（解码失败/非 JSON）只计数后 return，不中断解析线程
       self._malformed_count += 1
@@ -1197,8 +1197,8 @@ class AmapNaviServ:
               self.blinker_ctrl_alive = False
               self.blinker_ctrl_time = now
       except Exception as e:
-        print(f"Process json 'ctrl' error: {e}")
-        print(json_obj)
+        cloudlog.info(f"Process json 'ctrl' error: {e}")
+        cloudlog.debug(f"{json_obj!r}")
 
     #转向灯控制超时检测
     if self.blinker_ctrl_alive:
@@ -1429,8 +1429,8 @@ class AmapNaviServ:
           last_dis_timems = old_info.get("dis_timems", None)
           last_seen = old_info.get("last_seen", None)
     except Exception as e:
-      print(f"Process json 'resp' error: {e}")
-      print(json_obj)
+      cloudlog.info(f"Process json 'resp' error: {e}")
+      cloudlog.debug(f"{json_obj!r}")
 
     if device == "lidar": #激光雷达
       try:
@@ -1513,8 +1513,8 @@ class AmapNaviServ:
             "rf_xrel_time": rf_xrel_time, "rb_xrel_time": rb_xrel_time,
           }
       except Exception as e:
-        print(f"Process lidar device error: {e}")
-        print(json_obj)
+        cloudlog.info(f"Process lidar device error: {e}")
+        cloudlog.debug(f"{json_obj!r}")
     #摄像头
     elif device == "camera":
       try:
@@ -1541,8 +1541,8 @@ class AmapNaviServ:
             "r_blindspot_time": now if right_blind is not None else old_info.get("r_blindspot_time", now),
           }
       except Exception as e:
-        print(f"Process camera device error: {e}")
-        print(json_obj)
+        cloudlog.info(f"Process camera device error: {e}")
+        cloudlog.debug(f"{json_obj!r}")
     #其他
     else:
       # ---------- 更新客户端信息 ----------
@@ -1555,8 +1555,8 @@ class AmapNaviServ:
             "device": device,
           }
       except Exception as e:
-        print(f"Process other device error: {e}")
-        print(json_obj)
+        cloudlog.info(f"Process other device error: {e}")
+        cloudlog.debug(f"{json_obj!r}")
 
   def is_side_object_risky(self, drel_mm, vrel_mps, v_ego_mps,
                            time_horizon=3.0,
@@ -1625,28 +1625,28 @@ class AmapNaviServ:
     带完整调试信息的侧向风险评估
     """
 
-    print("\n==============================")
-    print(f"[{tag}] is_side_object_risky")
+    cloudlog.info("\n==============================")
+    cloudlog.info(f"[{tag}] is_side_object_risky")
 
     # ---------- 基础输入 ----------
-    print(f"input drel_mm   : {drel_mm}")
-    print(f"input vrel_mps  : {vrel_mps}")
-    print(f"input v_ego_mps : {v_ego_mps}")
+    cloudlog.info(f"input drel_mm   : {drel_mm}")
+    cloudlog.info(f"input vrel_mps  : {vrel_mps}")
+    cloudlog.info(f"input v_ego_mps : {v_ego_mps}")
 
     if drel_mm is None or vrel_mps is None or v_ego_mps is None:
-      print("invalid input -> risk = False")
+      cloudlog.info("invalid input -> risk = False")
       return False
 
     # ---------- 距离 ----------
     drel_m = drel_mm / 1000.0
     drel_abs = abs(drel_m)
 
-    print(f"drel_m (signed) : {drel_m:.2f} m")
-    print(f"drel_abs        : {drel_abs:.2f} m")
+    cloudlog.info(f"drel_m (signed) : {drel_m:.2f} m")
+    cloudlog.info(f"drel_abs        : {drel_abs:.2f} m")
 
     # ---------- 速度 ----------
     v_other = v_ego_mps + vrel_mps
-    print(f"v_other_mps     : {v_other:.2f} m/s")
+    cloudlog.info(f"v_other_mps     : {v_other:.2f} m/s")
 
     # ---------- 前 / 后 ----------
     if drel_mm > 0:
@@ -1658,29 +1658,29 @@ class AmapNaviServ:
       closing_speed = max(v_other - v_ego_mps, 0.0)
       danger_dist = max(v_ego_mps * min_drel_scale, 15)
 
-    print(f"position        : {pos}")
-    print(f"closing_speed   : {closing_speed:.2f} m/s")
-    print(f"danger_dist     : {danger_dist:.2f} m")
+    cloudlog.info(f"position        : {pos}")
+    cloudlog.info(f"closing_speed   : {closing_speed:.2f} m/s")
+    cloudlog.info(f"danger_dist     : {danger_dist:.2f} m")
 
     # ---------- 未来预测 ----------
     horizon = time_horizon * 3.0
     future_dist = drel_abs - closing_speed * horizon
 
-    print(f"time_horizon    : {time_horizon:.2f} s")
-    print(f"horizon_factor  : {horizon:.2f}")
-    print(f"future_dist     : {future_dist:.2f} m")
+    cloudlog.info(f"time_horizon    : {time_horizon:.2f} s")
+    cloudlog.info(f"horizon_factor  : {horizon:.2f}")
+    cloudlog.info(f"future_dist     : {future_dist:.2f} m")
 
     # ---------- 判定 ----------
     cond_future = future_dist < danger_dist
     cond_now = drel_abs < danger_dist
 
-    print(f"cond_future     : {cond_future}")
-    print(f"cond_now        : {cond_now}")
+    cloudlog.info(f"cond_future     : {cond_future}")
+    cloudlog.info(f"cond_now        : {cond_now}")
 
     risk = cond_future or cond_now
 
-    print(f"FINAL RISK   : {risk}")
-    print("==============================")
+    cloudlog.info(f"FINAL RISK   : {risk}")
+    cloudlog.info("==============================")
 
     return risk
   '''
@@ -1757,7 +1757,7 @@ class AmapNaviServ:
               if now - c_info["last_seen"] < 1.0:
                 active_clients[c_ip] = c_info
             except KeyError:
-              print(f"[Client Timeout] ip={c_ip}, last_seen missing, marked timeout")
+              cloudlog.info(f"[Client Timeout] ip={c_ip}, last_seen missing, marked timeout")
               if c_ip in self.client_active:
                 self.client_active[c_ip] = False
 
@@ -1765,7 +1765,7 @@ class AmapNaviServ:
             if ip not in active_clients and ip in self.client_active:
               last = info.get("last_seen", 0)
               dt = now - last
-              print(f"[Client Timeout] ip={ip}, last_seen={last:.3f}, now={now:.3f}, dt={dt:.3f}s")
+              cloudlog.info(f"[Client Timeout] ip={ip}, last_seen={last:.3f}, now={now:.3f}, dt={dt:.3f}s")
               self.client_active[ip] = False
 
           self.clients = active_clients
@@ -1834,7 +1834,7 @@ class AmapNaviServ:
                       if navi_dat is not None:
                         sock.sendto(navi_dat, (ip, self.navi_port))
                         if (self.shared_data.showDebugLog & 32) > 0:
-                          print(f"sendto {ip} (overtake): {navi_dat}")
+                          cloudlog.info(f"sendto {ip} (overtake): {navi_dat}")
                     elif (device_type == "lidar" or device_type == "camera") and ((frame % 3) == 0):  # 雷达模块
                       if lidar_msg is None:
                         lidar_msg = self.make_lidar_message()
@@ -1842,7 +1842,7 @@ class AmapNaviServ:
                       if lidar_dat is not None:
                         sock.sendto(lidar_dat, (ip, port))
                         if (self.shared_data.showDebugLog & 32) > 0:
-                          print(f"sendto {ip} (lidar): {lidar_dat}")
+                          cloudlog.info(f"sendto {ip} (lidar): {lidar_dat}")
                     elif ((frame + 3) % 2) == 0:  # 其他
                       if blinker_msg is None:
                         blinker_msg = self.make_blinker_message()
@@ -1850,10 +1850,10 @@ class AmapNaviServ:
                       if blinker_dat is not None:
                         sock.sendto(blinker_dat, (ip, port))
                         if (self.shared_data.showDebugLog & 32) > 0:
-                          print(f"sendto {ip} (blinker): {blinker_dat}")
+                          cloudlog.info(f"sendto {ip} (blinker): {blinker_dat}")
                   except Exception as e:
                     if (self.shared_data.showDebugLog & 32) > 0:
-                      print(f"sendto {ip} failed: {e}")
+                      cloudlog.info(f"sendto {ip} failed: {e}")
 
             # 每2秒广播一次自己的ip和端口
             if frame % 20 == 0:
@@ -1865,7 +1865,7 @@ class AmapNaviServ:
                 sock.sendto(broadcast_dat, (self.broadcast_ip, self.broadcast_port))
                 broadcast_cnt += 1
                 if (self.shared_data.showDebugLog & 32) > 0:
-                  print(f"broadcasting: {self.broadcast_ip}:{self.broadcast_port},{broadcast_msg}")
+                  cloudlog.info(f"broadcasting: {self.broadcast_ip}:{self.broadcast_port},{broadcast_msg}")
 
               lane_broadcast_msg = self.make_broadcast_message(self.lane_port, "lane")
               lane_broadcast_dat = lane_broadcast_msg.encode('utf-8')
@@ -1877,13 +1877,13 @@ class AmapNaviServ:
 
           except Exception as e:
             if (self.shared_data.showDebugLog & 32) > 0:
-              print(f"##### navi_broadcast_error...: {e}")
+              cloudlog.info(f"##### navi_broadcast_error...: {e}")
 
         rk.keep_time()
         frame += 1
       except Exception as e:
         if (self.shared_data.showDebugLog & 32) > 0:
-          print(f"navi_broadcast_info error...: {e}")
+          cloudlog.info(f"navi_broadcast_info error...: {e}")
         time.sleep(1)
 
   def _shared_snapshot(self):
@@ -2125,7 +2125,7 @@ class AmapNaviServ:
           event_type_val = model_event_type & 255
           event_type_id = int((model_event_type - event_type_val) / 256)
           msg['sound'] = event_type_val
-          print(f"------sound index {event_type_val}")
+          cloudlog.info(f"------sound index {event_type_val}")
       #倒计时
       if hasattr(meta, 'leftSec'):
         sec_count_down = meta.leftSec
@@ -2133,13 +2133,13 @@ class AmapNaviServ:
           self.sec_count_down = sec_count_down
           if sec_count_down == 0: #AudibleAlert.longDisengaged
             msg['sound'] = 26
-            print(f"------sound index {msg['sound']}")
+            cloudlog.info(f"------sound index {msg['sound']}")
           elif 0 < sec_count_down <= 10: #audio_x
             msg['sound'] = 30 + sec_count_down
-            print(f"------sound index {msg['sound']}")
+            cloudlog.info(f"------sound index {msg['sound']}")
           elif sec_count_down == 11: #promptDistracted
             msg['sound'] = 23
-            print(f"------sound index {msg['sound']}")
+            cloudlog.info(f"------sound index {msg['sound']}")
       #转向灯状态
       if hasattr(meta, 'blinker'):
         msg['blinker'] = meta.blinker

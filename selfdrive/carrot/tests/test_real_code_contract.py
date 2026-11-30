@@ -24,7 +24,10 @@ def _load_real_handler():
     end = next((i for i in range(start + 1, len(lines))
                 if lines[i].startswith("  def ")), len(lines))
     block = "".join(lines[start:end]).replace("  def ", "def ", 1)
-    ns = {}
+    # P2-8: 生产 handler 日志走 cloudlog，桩注入
+    import types as _types
+    ns = {"cloudlog": _types.SimpleNamespace(
+        info=lambda *a, **k: None, debug=lambda *a, **k: None, warning=lambda *a, **k: None)}
     exec(compile(block, "<real _handle_speed_limit_command>", "exec"), ns)
     return block, ns["_handle_speed_limit_command"]
 
