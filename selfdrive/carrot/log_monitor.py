@@ -19,6 +19,16 @@ def _extract_message(obj):
   return str(raw_msg or "")
 
 
+def escape_html(text):
+  """P2-3: 监控页字段 HTML 转义。
+
+  swaglog 内容可含任意文本且服务绑 0.0.0.0（局域网可达），未经转义直插
+  前端 innerHTML 构成存储型 XSS。JSON 输出侧统一转义，前端无需再处理。
+  """
+  return (str(text).replace("&", "&amp;").replace("<", "&lt;")
+          .replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#x27;"))
+
+
 def get_error_summary(log_dir="/data/log", max_files=5, limit=20):
   """Scan recent swaglog.* files and return deduplicated ERROR/crash summary."""
   if not os.path.isdir(log_dir):
@@ -67,10 +77,10 @@ def get_error_summary(log_dir="/data/log", max_files=5, limit=20):
           key = (daemon, filename, lineno, message)
           if key not in grouped:
             grouped[key] = {
-              "daemon": daemon,
-              "file": f"{filename}:{lineno}" if filename else "",
-              "message": message,
-              "exc_tail": exc_tail,
+              "daemon": escape_html(daemon),
+              "file": escape_html(f"{filename}:{lineno}" if filename else ""),
+              "message": escape_html(message),
+              "exc_tail": escape_html(exc_tail),
               "count": 1,
               "last_ts": created,
             }
@@ -79,7 +89,7 @@ def get_error_summary(log_dir="/data/log", max_files=5, limit=20):
             if created >= grouped[key]["last_ts"]:
               grouped[key]["last_ts"] = created
               if exc_tail:
-                grouped[key]["exc_tail"] = exc_tail
+                grouped[key]["exc_tail"] = escape_html(exc_tail)
     except OSError:
       continue
 
