@@ -112,3 +112,19 @@ def test_position_key_is_coarse_bucket():
   k3 = stub._lead_position_key(50.4, 0.3)
   assert k1 == k2, "同 2m 桶内相邻帧应同键（现 0.1m 粒度键不同）"
   assert k1 != k3, "跨 2m 桶应换键（靠继承保持连续）"
+
+
+def test_yrel_zero_crossing_still_confirms():
+  """yRel 在 0.0（或 0.5m 桶边界）附近轻微抖动时，跨桶继承仍须连续累计确认。"""
+  stub = _build_stub()
+  stub._overpass_tracker = {}
+  stub._overpass_frame = 0
+  results = []
+  drel = 50.0
+  for i in range(12):
+    stub._overpass_frame += 1
+    yrel = 0.02 if i % 2 == 0 else -0.02
+    results.append(stub._update_overpass_tracker(_track(drel, vlead=0.0, yrel=yrel)))
+    drel -= 20.0 * 0.02
+  assert any(results), "yRel 跨越 0.0 桶边界时不能丢失稳定计数"
+  assert results.index(True) < 10, "yRel 跨 0.0 抖动应在 10 帧内确认"

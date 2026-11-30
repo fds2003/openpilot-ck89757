@@ -515,9 +515,11 @@ class RadarD:
     """
     best = None
     for k, v in self._overpass_tracker.items():
-      if k[1] != key[1]:
+      if abs(k[1] - key[1]) > 1:
         continue
       if self._overpass_frame - (v.get('last_frame') or 0) > 3:
+        continue
+      if abs(v.get('last_yRel', yrel) - yrel) > 0.6:
         continue
       if abs(v.get('last_dRel', 0.0) - drel) <= 4.0:
         if best is None or v.get('stable_count', 0) > best[1].get('stable_count', 0):
@@ -561,6 +563,7 @@ class RadarD:
       self._overpass_tracker[key] = {
         'first_dRel': drel,
         'last_dRel': drel,
+        'last_yRel': yrel,
         'stable_count': inherited_count,
         'total_frames': 0,
         'last_frame': inherited_last_frame,  # 继承连续性：跨桶首帧不被当作断档重置
@@ -583,6 +586,7 @@ class RadarD:
     else:
       info['stable_count'] = 1
     info['last_dRel'] = drel
+    info['last_yRel'] = yrel
 
     # 连续5帧以上保持特征 → 确认天桥
     confirmed = (info['stable_count'] >= 5)

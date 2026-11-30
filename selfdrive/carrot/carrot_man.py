@@ -484,7 +484,10 @@ class CarrotMan:
         self.params.remove("NavDestination")
     if not self.navi_points_active or not SHAPELY_AVAILABLE or (self.carrot_serv.active_carrot <= 1 and not self.navd_active):
       if self.navi_points_active:
-        cloudlog.info("navi_points_active: ", self.navi_points_active, "active_carrot: ", self.carrot_serv.active_carrot, "navd_active: ", self.navd_active)
+        cloudlog.info(
+          f"navi_points_active: {self.navi_points_active}, "
+          f"active_carrot: {self.carrot_serv.active_carrot}, navd_active: {self.navd_active}"
+        )
         self.navi_points = []
         self.navi_points_active = False
         if self.active_carrot_last > 1:
@@ -682,7 +685,7 @@ class CarrotMan:
                   raise ConnectionError("No data received")
 
                 if self.remote_addr is None:
-                  cloudlog.info("Connected to: ", remote_addr)
+                  cloudlog.info(f"Connected to: {remote_addr}")
                 self.remote_addr = remote_addr
                 try:
                   json_obj = json.loads(data.decode())
@@ -724,7 +727,7 @@ class CarrotMan:
     try:
       decoded = data.decode('utf-8')
     except UnicodeDecodeError:
-      cloudlog.info("Decoding error:", data)
+      cloudlog.info(f"Decoding error: {data!r}")
       return result
 
     parts = decoded.split('/')
@@ -1003,7 +1006,7 @@ class CarrotMan:
         self.navi_points = [(c.longitude, c.latitude) for c in coords]
         self.navi_points_start_index = 0
         self.navi_points_active = True
-        cloudlog.info("Received points from navd:", len(self.navi_points))
+        cloudlog.info(f"Received points from navd: {len(self.navi_points)}")
         self.navd_active = True
 
         # 경로수신 -> carrotman active되고 약간의 시간지연이 발생함..
@@ -1060,7 +1063,7 @@ class CarrotMan:
               coords = [c.as_dict() for c in points]
               self.navi_points_start_index = 0
               self.navi_points_active = True
-              cloudlog.info("Received points:", len(self.navi_points))
+              cloudlog.info(f"Received points: {len(self.navi_points)}")
 
               self.send_routes(coords)
               """

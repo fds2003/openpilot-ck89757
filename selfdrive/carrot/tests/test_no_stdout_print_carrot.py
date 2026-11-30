@@ -4,6 +4,7 @@
 控制/遥测线程 print 为行缓冲阻塞调用，存在卡帧风险（AGENTS.md）；
 结构化日志走 cloudlog（ZMQ 非阻塞）。契约：三文件非注释行不得出现 print(。
 """
+import ast
 import re
 from pathlib import Path
 
@@ -44,3 +45,26 @@ def test_zmq_request_log_does_not_leak_token():
   """S-1: 7710 请求日志不得打印含 _token 的原文。"""
   src = (C3_ROOT / "selfdrive" / "carrot" / "carrot_man.py").read_text(encoding="utf-8")
   assert "Received:7710 request: {msg_text}" not in src, "7710 日志不得打印原始报文（含 _token）"
+
+
+def test_cloudlog_calls_do_not_pass_unformatted_multi_args():
+  """Prevent print-style cloudlog.info('msg', var) calls that raise TypeError at runtime."""
+  bad = []
+  log_methods = {"debug", "info", "warning", "error", "critical", "exception"}
+  for f in FILES:
+    tree = ast.parse(f.read_text(encoding="utf-8"), filename=str(f))
+    for node in ast.walk(tree):
+      if not isinstance(node, ast.Call):
+        continue
+      func = node.func
+      if (
+        isinstance(func, ast.Attribute)
+        and isinstance(func.value, ast.Name)
+        and func.value.id == "cloudlog"
+        and func.attr in log_methods
+        and len(node.args) > 1
+      ):
+        first = node.args[0]
+        if not (isinstance(first, ast.Constant) and isinstance(first.value, str) and "%" in first.value):
+          bad.append(f"{f.name}:L{node.lineno}: cloudlog.{func.attr} has {len(node.args)} positional args")
+  assert bad == [], "cloudlog 多参数调用缺少 % 占位符（运行时会 TypeError）:\n" + "\n".join(bad)
