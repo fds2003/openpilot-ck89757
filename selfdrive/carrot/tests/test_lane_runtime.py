@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """TDD: lane_runner 运行时前置条件检查与依赖声明契约。"""
 import os
+import sys
 import tempfile
 from unittest import mock
 
@@ -50,6 +51,24 @@ class TestDependencyContract:
     def test_process_config_includes_lane_runner(self):
         text = read("system/manager/process_config.py")
         assert 'PythonProcess("lane_runner", "selfdrive.carrot.lane_runner"' in text
+
+    def test_ensure_extra_site_packages_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            orig = list(sys.path)
+            try:
+                lane_runtime.ensure_extra_site_packages(tmpdir)
+                lane_runtime.ensure_extra_site_packages(tmpdir)
+                assert sys.path.count(tmpdir) == 1
+            finally:
+                sys.path[:] = orig
+
+    def test_lane_runner_limits_threads_conflate_and_rate(self):
+        text = read("selfdrive/carrot/lane_runner.py")
+        assert "ensure_extra_site_packages" in text
+        assert "intra_op_num_threads = 2" in text
+        assert "inter_op_num_threads = 1" in text
+        assert "VISION_STREAM_ROAD, True" in text
+        assert "LANE_RUNNER_HZ" in text
 
 
 if __name__ == "__main__":

@@ -28,14 +28,16 @@ from openpilot.selfdrive.carrot.lane_protocol import (
   LANE_UDP_PORT,
   build_lane_payload,
 )
-from openpilot.selfdrive.carrot.lane_runtime import check_runtime
+from openpilot.selfdrive.carrot.lane_runtime import check_runtime, ensure_extra_site_packages
 
 MODEL_PATH = os.environ.get("LANE_MODEL_PATH", "/data/openpilot/selfdrive/carrot/models/lane.onnx")
 INPUT_SIZE = 416
+LANE_RUNNER_HZ = float(os.environ.get("LANE_RUNNER_HZ", "2.0"))
 
 
 class LaneRunner:
   def __init__(self, model_path=MODEL_PATH, host=LANE_UDP_HOST, port=LANE_UDP_PORT):
+    ensure_extra_site_packages()
     try:
       import onnxruntime as ort
     except ImportError as e:
@@ -47,6 +49,8 @@ class LaneRunner:
       raise FileNotFoundError(f"lane model not found: {model_path}")
 
     so = ort.SessionOptions()
+    so.intra_op_num_threads = 2
+    so.inter_op_num_threads = 1
     so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     available = ort.get_available_providers()
     providers = [p for p in ("OpenCLExecutionProvider", "CPUExecutionProvider") if p in available]
@@ -89,11 +93,11 @@ class LaneRunner:
   def run(self):
     from msgq.visionipc.visionipc_pyx import VisionIpcClient, VisionStreamType
 
-    client = VisionIpcClient("camerad", VisionStreamType.VISION_STREAM_ROAD, False)
+    client = VisionIpcClient("camerad", VisionStreamType.VISION_STREAM_ROAD, True)
     while not client.connect(False):
       time.sleep(0.5)
 
-    rk = Ratekeeper(20, print_delay_threshold=None)
+    rk = Ratekeeper(LANE_RUNNER_HZ, print_delay_threshold=None)
     while True:
       buf = client.recv()
       if buf is None:
