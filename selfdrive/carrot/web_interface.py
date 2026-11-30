@@ -40,11 +40,18 @@ PARAM_KEY_WHITELIST = {
   "CarrotUdpAllowedIps",
 }
 
+# P2-5: /fetch_params 导出黑名单（标识/凭据类键不外发）
+EXPORT_KEY_BLACKLIST = {
+  "DongleId", "GitBranch", "GitCommit", "GithubSshKeys",
+}
+
 def get_all_toggle_values():
-  """导出所有 OpenPilot 参数值，bytes -> str"""
+  """导出所有 OpenPilot 参数值，bytes -> str（P2-5: 黑名单键不导出）"""
   all_keys = get_default_params_key()
   toggle_values = {}
   for key in all_keys:
+    if key in EXPORT_KEY_BLACKLIST:
+      continue
     try:
       value = params.get(key)
     except Exception:

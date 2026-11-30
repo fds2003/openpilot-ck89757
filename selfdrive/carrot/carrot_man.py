@@ -572,7 +572,7 @@ class CarrotMan:
 
   def make_send_message(self):
     msg = {}
-    msg['Carrot2'] = self.sys_params.get("Version").decode('utf-8')
+    msg['Carrot2'] = (self.sys_params.get("Version") or b"unknown").decode('utf-8')
     isOnroad = self.params.get_bool("IsOnroad")
     msg['IsOnroad'] = isOnroad
     msg['CarrotRouteActive'] = self.navi_points_active
@@ -830,8 +830,8 @@ class CarrotMan:
     else:
       car_selected = car_selected.decode('utf-8')
 
-    git_branch = Params().get("GitBranch").decode('utf-8')
-    directory = git_branch + " " + car_selected + " " + Params().get("DongleId").decode('utf-8')
+    git_branch = (Params().get("GitBranch") or b"unknown").decode('utf-8')
+    directory = git_branch + " " + car_selected + " " + (Params().get("DongleId") or b"unknown").decode('utf-8')
     current_time = datetime.now().strftime("%Y%m%d-%H%M%S")
     filename = tmux_why + "-" + current_time + "-" + git_branch + ".txt"
 
