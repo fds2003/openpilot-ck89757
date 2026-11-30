@@ -41,6 +41,9 @@ def patch_installer_bytes(raw: bytes, repo_url: str, branch: str) -> bytes:
   """Return a patched copy of raw with repo_url and branch written in-place."""
   if not raw.startswith(b"\x7fELF"):
     raise ValueError("Template is not a valid ELF binary")
+  for label, text in (("repo_url", repo_url), ("branch", branch)):
+    if "\x00" in text or any(c.isspace() for c in text):
+      raise ValueError(f"Invalid {label}: contains NUL or whitespace")
   buf = bytearray(raw)
   _replace_banner_slot(buf, branch)
   _replace_nul_slot(buf, ORIG_URL, repo_url.encode("utf-8"))
@@ -68,6 +71,10 @@ def main() -> None:
   patched = patch_installer_bytes(args.template.read_bytes(), args.url, args.branch)
   args.out.parent.mkdir(parents=True, exist_ok=True)
   args.out.write_bytes(patched)
+  try:
+    args.out.chmod(0o755)
+  except OSError:
+    pass
   print(f"Wrote {args.out} ({len(patched)} bytes) -> {args.url} [{args.branch}]")
 
 

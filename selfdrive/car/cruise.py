@@ -370,6 +370,9 @@ class VCruiseCarrot:
     self.v_cruise_kph = np.clip(self.v_cruise_kph, self._cruise_speed_min, self._cruise_speed_max)
     self.v_cruise_cluster_kph = self.v_cruise_kph
 
+  def _round_base_kph(self, button_kph, is_metric):
+    return round(button_kph, 1) if is_metric else button_kph
+
   def _prepare_buttons(self, CS, v_cruise_kph):
     button_kph = v_cruise_kph
     button_type = 0
@@ -407,7 +410,7 @@ class VCruiseCarrot:
         if bt == ButtonType.cancel:
           button_type = bt
         elif not self.long_pressed:
-          base_kph = round(button_kph, 1) if is_metric else button_kph
+          base_kph = self._round_base_kph(button_kph, is_metric)
           if bt == ButtonType.accelCruise:
             unit = SPEED_UP_UNIT if is_metric else SPEED_UP_UNIT * CV.MPH_TO_KPH
             button_kph = math.ceil((base_kph + 0.01) / unit) * unit
@@ -427,7 +430,7 @@ class VCruiseCarrot:
       #  button_type = bt
       #  self.button_cnt = 0
       if bt in [ButtonType.accelCruise, ButtonType.decelCruise]:
-        base_kph = round(button_kph, 1) if is_metric else button_kph
+        base_kph = self._round_base_kph(button_kph, is_metric)
         mod = base_kph % V_CRUISE_DELTA
         if bt == ButtonType.accelCruise:
           button_kph = base_kph + (V_CRUISE_DELTA - mod)

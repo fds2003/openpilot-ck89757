@@ -2,8 +2,6 @@
 """TDD contract test for selfdrive/ui/soundd.py alert loop counts."""
 import ast
 from pathlib import Path
-import unittest
-
 
 SOUNDD_PATH = Path(__file__).resolve().parents[3] / "selfdrive" / "ui" / "soundd.py"
 
@@ -39,16 +37,15 @@ def _extract_sound_loop_counts() -> dict[str, int | None]:
   raise AssertionError("sound_list assignment not found in soundd.py")
 
 
-class TestSounddAlertLoops(unittest.TestCase):
+def test_carrot_alerts_play_once_only():
+  loops = _extract_sound_loop_counts()
+  for name in sorted(SINGLE_PLAY_CARROT_ALERTS):
+    assert name in loops, f"Missing alert in sound_list: {name}"
+    assert loops[name] == 1, f"{name} must play once (1), got {loops[name]!r}"
 
-  def test_carrot_alerts_play_once_only(self):
-    loops = _extract_sound_loop_counts()
-    for name in sorted(SINGLE_PLAY_CARROT_ALERTS):
-      self.assertIn(name, loops, f"Missing alert in sound_list: {name}")
-      self.assertEqual(loops[name], 1, f"{name} must play once (1), got {loops[name]!r}")
 
-  def test_safety_alerts_remain_infinite(self):
-    loops = _extract_sound_loop_counts()
-    for name in sorted(INFINITE_SAFETY_ALERTS):
-      self.assertIn(name, loops, f"Missing safety alert in sound_list: {name}")
-      self.assertIsNone(loops[name], f"{name} must remain infinite (None)")
+def test_safety_alerts_remain_infinite():
+  loops = _extract_sound_loop_counts()
+  for name in sorted(INFINITE_SAFETY_ALERTS):
+    assert name in loops, f"Missing safety alert in sound_list: {name}"
+    assert loops[name] is None, f"{name} must remain infinite (None)"

@@ -40,8 +40,8 @@ def _load_cruise_module():
     fake_modules["cereal"] = cereal_mod
     fake_modules["cereal.car"] = car_mod
 
-  if "openpilot" not in sys.modules:
-    op_mod = types.ModuleType("openpilot")
+  if "openpilot.common.conversions" not in sys.modules:
+    op_mod = sys.modules.get("openpilot") or types.ModuleType("openpilot")
     common_mod = types.ModuleType("openpilot.common")
     conv_mod = types.ModuleType("openpilot.common.conversions")
     conv_mod.Conversions = types.SimpleNamespace(KPH_TO_MS=1 / 3.6, MS_TO_KPH=3.6, MPH_TO_KPH=1.609344, MS_TO_MPH=2.236936)
@@ -181,3 +181,17 @@ class TestCruiseButtonStability(unittest.TestCase):
       kph, out_bt, long_p = vc._prepare_buttons(types.SimpleNamespace(buttonEvents=[]), kph)
     self.assertTrue(long_p)
     self.assertEqual(kph, 80, "69.999 (~70) long-press accel should step to 80, not stall at 70")
+
+  def test_imperial_short_press_does_not_round_to_tenth_kph(self):
+    """When is_metric=False (mph), _round_base_kph must preserve exact MPH_TO_KPH multiple."""
+    vc = _mk_vcruise(self.mod)
+    vc.is_metric = False
+    vc._cruise_speed_unit_basic = 1
+    mph_to_kph = self.mod.CV.MPH_TO_KPH
+    base_50mph_kph = 50.0 * mph_to_kph
+    self.assertEqual(vc._round_base_kph(base_50mph_kph, False), base_50mph_kph)
+    bt_up = self.mod.ButtonType.accelCruise
+    vc._prepare_buttons(types.SimpleNamespace(buttonEvents=[_evt(self.mod, bt_up, True)]), base_50mph_kph)
+    kph, _, long_p = vc._prepare_buttons(types.SimpleNamespace(buttonEvents=[_evt(self.mod, bt_up, False)]), base_50mph_kph)
+    self.assertFalse(long_p)
+    self.assertAlmostEqual(kph, 51.0 * mph_to_kph, places=3)
