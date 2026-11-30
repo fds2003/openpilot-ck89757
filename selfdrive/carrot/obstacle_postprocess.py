@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""轻量二轮车 / 行人 / 施工锥桶检测后处理（纯标准库，无重依赖）。"""
+"""轻量二轮车 / 行人 / 施工锥桶检测后处理（纯 numpy / 标准库，无 cv2 依赖）。"""
 from dataclasses import dataclass
+import numpy as np
 
 TARGET_CLASSES = frozenset({"person", "bicycle", "motorcycle", "traffic_cone", "cone"})
+COCO_TARGET_IDS = {0: "person", 1: "bicycle", 3: "motorcycle"}
+NANODET_STRIDES = (8, 16, 32, 64)
+NANODET_MEAN = np.array([103.53, 116.28, 123.675], dtype=np.float32).reshape(1, 3, 1, 1)
+NANODET_STD = np.array([57.375, 57.12, 58.395], dtype=np.float32).reshape(1, 3, 1, 1)
 MIN_CONFIDENCE = 0.45
 HORIZON_Y = 0.50
 MAX_DIST_M = 25.0
@@ -66,3 +71,68 @@ def evaluate_right_near_obstacles(detections: list[Detection]) -> ObstacleSummar
   if best_dist is None:
     return ObstacleSummary(right_near=False, min_dist_m=0.0, cls_name="", count=0)
   return ObstacleSummary(right_near=True, min_dist_m=best_dist, cls_name=best_cls, count=count)
+
+
+def to_nanodet_input(rgb: np.ndarray, input_size: int = 320) -> np.ndarray:
+  """将 HWC uint8 RGB 图像缩放并归一化为 NanoDet BGR NCHW float32 输入。"""
+  h, w, _ = rgb.shape
+  ys = (np.arange(input_size, dtype=np.int32) * h) // input_size
+  xs = (np.arange(input_size, dtype=np.int32) * w) // input_size
+  resized = rgb[ys[:, None], xs[None, :], ::-1].astype(np.float32)
+  nchw = np.transpose(resized, (2, 0, 1))[np.newaxis, ...]
+  return (nchw - NANODET_MEAN) / NANODET_STD
+
+
+def decode_nanodet_output(
+  raw_output: np.ndarray,
+  input_size: int = 320,
+  score_thresh: float = MIN_CONFIDENCE,
+) -> list[Detection]:
+  """解码 NanoDet-Plus [1, 2125, 112] 输出为归一化 Detection 列表（仅目标类别）。"""
+  preds = np.asarray(raw_output, dtype=np.float32)
+  if preds.ndim == 3:
+    preds = preds[0]
+
+  cls_scores = preds[:, :80]
+  reg_preds = preds[:, 80:]
+  target_cols = tuple(COCO_TARGET_IDS.keys())
+  best_scores = cls_scores[:, target_cols].max(axis=1)
+  keep_idxs = np.flatnonzero(best_scores >= score_thresh)
+  if len(keep_idxs) == 0:
+    return []
+
+  # 预构建 stride 与网格中心坐标映射
+  centers_x = []
+  centers_y = []
+  strides = []
+  for s in NANODET_STRIDES:
+    grid = input_size // s
+    gy, gx = np.meshgrid(np.arange(grid), np.arange(grid), indexing="ij")
+    centers_x.append(((gx.ravel() + 0.5) * s) / input_size)
+    centers_y.append(((gy.ravel() + 0.5) * s) / input_size)
+    strides.append(np.full(grid * grid, s / input_size, dtype=np.float32))
+  cx_all = np.concatenate(centers_x)
+  cy_all = np.concatenate(centers_y)
+  s_all = np.concatenate(strides)
+  bins = np.arange(8, dtype=np.float32)
+
+  dets: list[Detection] = []
+  for idx in keep_idxs:
+    col_pos = int(np.argmax(cls_scores[idx, target_cols]))
+    cls_id = target_cols[col_pos]
+    score = float(cls_scores[idx, cls_id])
+    dfl = reg_preds[idx].reshape(4, 8)
+    dfl = dfl - dfl.max(axis=1, keepdims=True)
+    probs = np.exp(dfl)
+    probs /= probs.sum(axis=1, keepdims=True)
+    l_off, t_off, r_off, b_off = (probs @ bins) * s_all[idx]
+    cx, cy = float(cx_all[idx]), float(cy_all[idx])
+    dets.append(Detection(
+      cls_name=COCO_TARGET_IDS[cls_id],
+      score=score,
+      x1=max(0.0, cx - float(l_off)),
+      y1=max(0.0, cy - float(t_off)),
+      x2=min(1.0, cx + float(r_off)),
+      y2=min(1.0, cy + float(b_off)),
+    ))
+  return dets

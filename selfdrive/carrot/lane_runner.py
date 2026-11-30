@@ -29,14 +29,24 @@ from openpilot.selfdrive.carrot.lane_protocol import (
   build_lane_payload,
 )
 from openpilot.selfdrive.carrot.lane_runtime import check_runtime, ensure_extra_site_packages
+from openpilot.selfdrive.carrot.obstacle_postprocess import (
+  ObstacleSummary,
+  decode_nanodet_output,
+  evaluate_right_near_obstacles,
+  to_nanodet_input,
+)
 
 MODEL_PATH = os.environ.get("LANE_MODEL_PATH", "/data/openpilot/selfdrive/carrot/models/lane.onnx")
+OBS_MODEL_PATH = os.environ.get(
+  "OBS_MODEL_PATH",
+  "/data/openpilot/selfdrive/carrot/models/nanodet-plus-m_320_clean.onnx",
+)
 INPUT_SIZE = 416
 LANE_RUNNER_HZ = float(os.environ.get("LANE_RUNNER_HZ", "2.0"))
 
 
 class LaneRunner:
-  def __init__(self, model_path=MODEL_PATH, host=LANE_UDP_HOST, port=LANE_UDP_PORT):
+  def __init__(self, model_path=MODEL_PATH, obs_model_path=OBS_MODEL_PATH, host=LANE_UDP_HOST, port=LANE_UDP_PORT):
     ensure_extra_site_packages()
     try:
       import onnxruntime as ort
@@ -60,6 +70,12 @@ class LaneRunner:
     self.session = ort.InferenceSession(model_path, sess_options=so, providers=providers)
     self.input_name = self.session.get_inputs()[0].name
     self.output_names = [o.name for o in self.session.get_outputs()]
+
+    self.obs_session = None
+    self.obs_input_name = None
+    if obs_model_path and os.path.exists(obs_model_path):
+      self.obs_session = ort.InferenceSession(obs_model_path, sess_options=so, providers=providers)
+      self.obs_input_name = self.obs_session.get_inputs()[0].name
 
     self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     self.addr = (host, port)
@@ -86,7 +102,15 @@ class LaneRunner:
     detections = decode(preds, proto)
     lanes = select_lane_types(detections)
     valid = lanes.left_found or lanes.right_found
-    payload = build_lane_payload(lanes.left_solid, lanes.right_solid, valid)
+    obs = ObstacleSummary(right_near=False, min_dist_m=0.0, cls_name="", count=0)
+    if self.obs_session is not None and self.obs_input_name is not None:
+      obs_tensor = to_nanodet_input(rgb, 320)
+      obs_out = self.obs_session.run(None, {self.obs_input_name: obs_tensor})[0]
+      obs = evaluate_right_near_obstacles(decode_nanodet_output(obs_out))
+    payload = build_lane_payload(
+      lanes.left_solid, lanes.right_solid, valid,
+      obs_right=obs.right_near, obs_dist=obs.min_dist_m, obs_cls=obs.cls_name,
+    )
     self.sock.sendto(payload.encode("utf-8"), self.addr)
     return lanes
 

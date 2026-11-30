@@ -2,9 +2,12 @@
 """TDD unit tests for lightweight 2-wheeler/pedestrian/cone postprocessing."""
 import unittest
 
+import numpy as np
+
 from selfdrive.carrot.obstacle_postprocess import (
   Detection,
   ObstacleSummary,
+  decode_nanodet_output,
   estimate_ground_distance_m,
   evaluate_right_near_obstacles,
 )
@@ -50,6 +53,26 @@ class TestObstaclePostprocess(unittest.TestCase):
     # Closest one is bicycle (y2=0.85 > 0.78)
     self.assertEqual(summary.cls_name, "bicycle")
     self.assertAlmostEqual(summary.min_dist_m, estimate_ground_distance_m(0.85), places=2)
+
+  def test_decode_nanodet_output_extracts_motorcycle_detection(self):
+    # 2125 anchors: 40x40 (s=8) + 20x20 (s=16) + 10x10 (s=32) + 5x5 (s=64)
+    raw = np.zeros((1, 2125, 112), dtype=np.float32)
+    # Anchor at stride=16, row=12, col=12 -> idx = 1600 + 12*20 + 12 = 1852
+    # Center = (12.5*16/320, 12.5*16/320) = (0.625, 0.625)
+    idx = 1600 + 12 * 20 + 12
+    raw[0, idx, 3] = 0.85  # COCO class 3 = motorcycle
+    # Set DFL bin 2 high for all 4 sides -> distance = 2 * 16 = 32 px = 0.10 normalized
+    for side in range(4):
+      raw[0, idx, 80 + side * 8 + 2] = 10.0
+
+    dets = decode_nanodet_output(raw, score_thresh=0.45)
+    self.assertEqual(len(dets), 1)
+    d = dets[0]
+    self.assertEqual(d.cls_name, "motorcycle")
+    self.assertAlmostEqual(d.score, 0.85, places=2)
+    self.assertAlmostEqual(d.x1, 0.525, places=2)
+    self.assertAlmostEqual(d.x2, 0.725, places=2)
+    self.assertAlmostEqual(d.y2, 0.725, places=2)
 
 
 if __name__ == "__main__":
