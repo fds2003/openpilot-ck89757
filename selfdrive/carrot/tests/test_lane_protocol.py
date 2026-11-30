@@ -30,6 +30,16 @@ class TestLanePayload:
         payload = json.loads(build_lane_payload(left_solid=False, right_solid=False, valid=False))
         assert payload["lane_valid"] == 0
 
+    def test_optional_obstacle_fields_backward_compatible(self):
+        payload = json.loads(build_lane_payload(
+            left_solid=False, right_solid=True, valid=True,
+            obs_right=True, obs_dist=8.46, obs_cls="motorcycle",
+        ))
+        assert payload["right_lane"] == 1
+        assert payload["obs_right"] == 1
+        assert payload["obs_dist"] == 8.5
+        assert payload["obs_cls"] == "motorcycle"
+
 
 if __name__ == "__main__":
     unittest.main()

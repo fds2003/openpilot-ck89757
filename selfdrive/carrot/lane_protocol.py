@@ -14,13 +14,18 @@ LANE_UDP_PORT = 4213
 LANE_APP_PORT = 4212  # 与原版 APK 的 laneAppPort 保持一致
 
 
-def build_lane_payload(left_solid, right_solid, valid):
-    return json.dumps({
-        "resp": "lane",
-        "port": LANE_APP_PORT,
-        "left_lane": 1 if left_solid else 0,
-        "right_lane": 1 if right_solid else 0,
-        "lane_valid": 1 if valid else 0,
-        "sup_lidar_l": 0,
-        "sup_lidar_r": 0,
-    }, separators=(",", ":"))
+def build_lane_payload(left_solid, right_solid, valid, obs_right=False, obs_dist=0.0, obs_cls=""):
+  payload = {
+    "resp": "lane",
+    "port": LANE_APP_PORT,
+    "left_lane": 1 if left_solid else 0,
+    "right_lane": 1 if right_solid else 0,
+    "lane_valid": 1 if valid else 0,
+    "sup_lidar_l": 0,
+    "sup_lidar_r": 0,
+  }
+  if obs_right or obs_dist > 0 or obs_cls:
+    payload["obs_right"] = 1 if obs_right else 0
+    payload["obs_dist"] = round(float(obs_dist), 1)
+    payload["obs_cls"] = str(obs_cls)
+  return json.dumps(payload, separators=(",", ":"))
