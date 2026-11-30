@@ -2,6 +2,7 @@ import fcntl
 import json
 import math
 import os
+import re
 import socket
 import struct
 import subprocess
@@ -30,6 +31,9 @@ BLINKER_RIGHT = 2
 BLINKER_BOTH = 3
 
 DT_NAV = 0.1
+
+# P1-4: 远程时区白名单（Area/City 形式，杜绝 ../ 穿越、shell 元字符、控制字符）
+_VALID_TZ_RE = re.compile(r"[A-Za-z0-9_+\-]+(?:/[A-Za-z0-9_+\-]+)*")
 ACCEL_LIMIT = 1.5*3.6  # m/s²*3.6=km/h，舒适加减速限制
 RESTORE_UP_ACCEL_LIMIT = 3.0*3.6
 RESTORE_DOWN_ACCEL_LIMIT = 1.5*3.6
@@ -1521,19 +1525,17 @@ class CarrotServ:
 
     pm.send('navInstructionCarrot', inst)
 
-  def _update_system_time(self, epoch_time_remote, timezone_remote):
-    epoch_time = int(time.time())
-    if epoch_time_remote > 0:
-      epoch_time_offset = epoch_time_remote - epoch_time
-      print(f"epoch_time_offset = {epoch_time_offset}")
-      if abs(epoch_time_offset) > 60:
-        os.system(f"sudo timedatectl set-timezone {timezone_remote}")
-        formatted_time = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(epoch_time_remote))
-        print(f"Setting system time to: {formatted_time}")
-        os.system(f'sudo date -s "{formatted_time}"')
-
   def set_time(self, epoch_time, timezone):
     import datetime
+    # P1-4: 时区严格校验（正则白名单 + zoneinfo 实体核查），阻断路径穿越与注入。
+    # 远程时区源自车机 JSON（S-4 同网段可学习），绝不允许拼接进 shell 或越出 zoneinfo。
+    if not isinstance(timezone, str) or not _VALID_TZ_RE.fullmatch(timezone):
+      cloudlog.warning(f"set_time rejected invalid timezone: {timezone!r}")
+      return
+    zoneinfo_path = f"/usr/share/zoneinfo/{timezone}"
+    if not os.path.isfile(zoneinfo_path):
+      cloudlog.warning(f"set_time rejected unknown timezone: {timezone!r}")
+      return
     new_time = datetime.datetime.utcfromtimestamp(epoch_time)
     localtime_path = "/data/etc/localtime"
 
@@ -1549,7 +1551,6 @@ class CarrotServ:
       return
 
     print(f"Setting time to {new_time}, diff={diff}")
-    zoneinfo_path = f"/usr/share/zoneinfo/{timezone}"
     if os.path.exists(localtime_path) or os.path.islink(localtime_path):
         try:
             subprocess.run(["sudo", "rm", "-f", localtime_path], check=True)
@@ -1565,19 +1566,20 @@ class CarrotServ:
 
 
     try:
-      subprocess.run(f"TZ=UTC date -s '{new_time}'", shell=True, check=True)
+      subprocess.run(["date", "-u", "-s", new_time.strftime("%Y-%m-%d %H:%M:%S")], check=True)
     except subprocess.CalledProcessError:
       print("timed.failed_setting_time")
 
-  def update(self, json):
+  def update(self, json, control_trusted=False):
     if json is None:
       return
     if "carrotIndex" in json:
       self.carrotIndex = int(json.get("carrotIndex"))
 
-    if self.carrotIndex % 60 == 0 and "epochTime" in json:
-      # op는 ntp를 사용하기때문에... 필요없는 루틴으로 보임.
-      timezone_remote = json.get("timezone", "Asia/Seoul")
+    if self.carrotIndex % 60 == 0 and "epochTime" in json and control_trusted:
+      # P1-4/P2-6: 远程时间同步仅回环/显式白名单源可触发（同网段学习源可伪造时钟）；
+      # 丢失该通道时设备由 GPS（timed.py）兜底授时
+      timezone_remote = json.get("timezone", "Asia/Shanghai")
 
       if not PC:
         self.set_time(int(json.get("epochTime")), timezone_remote)

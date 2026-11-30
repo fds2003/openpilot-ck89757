@@ -29,7 +29,7 @@ from opendbc.car.common.conversions import Conversions as CV
 from openpilot.selfdrive.carrot.carrot_serv import CarrotServ
 from openpilot.common.swaglog import cloudlog
 from openpilot.selfdrive.carrot.cooperative_mode import hu_alive
-from openpilot.selfdrive.carrot.udp_trust import evaluate as udp_trust_evaluate, parse_allowed
+from openpilot.selfdrive.carrot.udp_trust import evaluate as udp_trust_evaluate, parse_allowed, is_control_trusted
 from openpilot.selfdrive.carrot.traffic_light import bridge_state_allowed, is_fresh
 
 from openpilot.common.realtime import DT_MDL
@@ -648,6 +648,10 @@ class CarrotMan:
       print(f"[S-5] UDP rejected source: {ip}")
     return trusted
 
+  def _control_trusted(self, ip) -> bool:
+    """P2-6: 控制路径（远程时间同步）仅回环/显式白名单源；同网段学习源不信任。"""
+    return is_control_trusted(ip, self._udp_allowed_ips)
+
   def receive_fixed_length_data(self, sock, length):
     buffer = b""
     while len(buffer) < length:
@@ -682,7 +686,8 @@ class CarrotMan:
                 self.remote_addr = remote_addr
                 try:
                   json_obj = json.loads(data.decode())
-                  self.carrot_serv.update(json_obj)
+                  # P2-6: 控制路径（时间同步）按源信任分级传入
+                  self.carrot_serv.update(json_obj, control_trusted=self._control_trusted(remote_addr[0]))
                   self.update_amap_navi() #new
                 except Exception as e:
                   print(f"carrot_man_thread: json error...: {e}")

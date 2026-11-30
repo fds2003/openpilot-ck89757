@@ -44,3 +44,14 @@ def evaluate(ip, local_ip, learned, allowed, prefix=None):
     if same_subnet(ip, local_ip, prefix):
         return True, True
     return False, False
+
+
+def is_control_trusted(ip, allowed):
+    """P2-6: 控制路径（远程时间同步等）源信任——仅回环或显式白名单。
+
+    同网段自动学习源不受控制路径信任（时钟可被局域网伪造）；
+    需放行受信车机时配置 CarrotUdpAllowedIps 显式白名单。
+    """
+    if ip in ("127.0.0.1", "::1"):
+        return True
+    return ip in (allowed or set())
