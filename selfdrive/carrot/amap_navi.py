@@ -39,7 +39,12 @@ class RadarSpeedEstimator:
     self.lost_timeout_ms = lost_timeout_ms # 修改点：新增丢失超时参数
 
   def update(self, dist_mm, t_ms):
-    # 处理“距离丢失”逻辑
+    # P1-3: 缺失帧不参与估计（原实现 None 参与减法 TypeError）
+    if dist_mm is None and t_ms is None:
+      return None
+    if t_ms is None:
+      return None  # 有距离无时间戳：无法计算 dt，丢弃该帧
+    # 处理"距离丢失"逻辑
     if dist_mm is None:
       # 没有历史数据 -> 无法产生速度
       if self.last_t_ms is None:
@@ -1296,6 +1301,12 @@ class AmapNaviServ:
           lidar_id = int(json_obj.get("lidar_id", 0))  # 雷达编号
           detect_side = json_obj.get("detect_side", 0)  # 安装方向
           dist_timems = json_obj.get("dist_time", None)  # 数据时间戳
+          try:
+            dist_timems = int(dist_timems) if dist_timems is not None else None
+          except (TypeError, ValueError):
+            dist_timems = None
+          if dist_timems is None:
+            dist_timems = int(time.time() * 1000)  # P1-3: 缺失/非法时间戳用本地时钟兜底，保持滤波器连续
           lidar_lblind = json_obj.get("lidar_lblind")  # 左盲区信号
           lidar_rblind = json_obj.get("lidar_rblind")  # 右盲区信号
           lidar_lfblind = json_obj.get("lidar_lfblind")  # 左盲区信号
