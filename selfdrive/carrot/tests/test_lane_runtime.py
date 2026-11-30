@@ -1,71 +1,161 @@
 #!/usr/bin/env python3
-"""TDD: lane_runner 运行时前置条件检查与依赖声明契约。"""
+"""TDD: lane_runner 运行时前置条件检查、依赖契约与分频/异常隔离行为。"""
+import ast
+import importlib
+import json
 import os
 import sys
 import tempfile
-from unittest import mock
+import types
 
-from selfdrive.carrot import lane_runtime
+import numpy as np
+
+try:
+  lane_runtime = importlib.import_module("openpilot.selfdrive.carrot.lane_runtime")
+except ModuleNotFoundError:
+  lane_runtime = importlib.import_module("selfdrive.carrot.lane_runtime")
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.."))
 
 
 def read(rel):
-    with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
-        return f.read()
+  with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+    return f.read()
 
 
-class TestCheckRuntime:
-
-    def test_missing_onnxruntime(self):
-        with mock.patch.object(lane_runtime.importlib.util, "find_spec", return_value=None):
-            ok, msg = lane_runtime.check_runtime("/nonexistent/lane.onnx")
-        assert not ok
-        assert "onnxruntime" in msg
-
-    def test_missing_model(self):
-        with mock.patch.object(lane_runtime.importlib.util, "find_spec", return_value=object()):
-            ok, msg = lane_runtime.check_runtime("/nonexistent/lane.onnx")
-        assert not ok
-        assert "/nonexistent/lane.onnx" in msg
-
-    def test_ready(self):
-        fd, path = tempfile.mkstemp()
-        os.close(fd)
-        try:
-            with mock.patch.object(lane_runtime.importlib.util, "find_spec", return_value=object()):
-                ok, msg = lane_runtime.check_runtime(path)
-            assert ok
-            assert msg == ""
-        finally:
-            os.remove(path)
+def test_missing_onnxruntime(monkeypatch):
+  monkeypatch.setattr(lane_runtime.importlib.util, "find_spec", lambda _: None)
+  ok, msg = lane_runtime.check_runtime("/nonexistent/lane.onnx")
+  assert not ok
+  assert "onnxruntime" in msg
 
 
-class TestDependencyContract:
+def test_missing_model(monkeypatch):
+  monkeypatch.setattr(lane_runtime.importlib.util, "find_spec", lambda _: object())
+  ok, msg = lane_runtime.check_runtime("/nonexistent/lane.onnx")
+  assert not ok
+  assert "/nonexistent/lane.onnx" in msg
 
-    def test_lane_requirements_declares_onnxruntime(self):
-        # 不写入 pyproject/uv.lock：避免镜像源改写全局锁文件；C3 用独立 requirements 安装
-        text = read("selfdrive/carrot/requirements_lane.txt")
-        assert "onnxruntime" in text
 
-    def test_process_config_includes_lane_runner(self):
-        text = read("system/manager/process_config.py")
-        assert 'PythonProcess("lane_runner", "selfdrive.carrot.lane_runner"' in text
+def test_ready(monkeypatch):
+  fd, path = tempfile.mkstemp()
+  os.close(fd)
+  try:
+    monkeypatch.setattr(lane_runtime.importlib.util, "find_spec", lambda _: object())
+    ok, msg = lane_runtime.check_runtime(path)
+    assert ok
+    assert msg == ""
+  finally:
+    os.remove(path)
 
-    def test_ensure_extra_site_packages_idempotent(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            orig = list(sys.path)
-            try:
-                lane_runtime.ensure_extra_site_packages(tmpdir)
-                lane_runtime.ensure_extra_site_packages(tmpdir)
-                assert sys.path.count(tmpdir) == 1
-            finally:
-                sys.path[:] = orig
 
-    def test_lane_runner_limits_threads_conflate_and_rate(self):
-        text = read("selfdrive/carrot/lane_runner.py")
-        assert "ensure_extra_site_packages" in text
-        assert "intra_op_num_threads = 2" in text
-        assert "inter_op_num_threads = 1" in text
-        assert "VISION_STREAM_ROAD, True" in text
-        assert "LANE_RUNNER_HZ" in text
+def test_lane_requirements_declares_onnxruntime():
+  text = read("selfdrive/carrot/requirements_lane.txt")
+  assert "onnxruntime" in text
+
+
+def test_process_config_includes_lane_runner():
+  text = read("system/manager/process_config.py")
+  assert 'PythonProcess("lane_runner", "selfdrive.carrot.lane_runner"' in text
+
+
+def test_ensure_extra_site_packages_idempotent():
+  with tempfile.TemporaryDirectory() as tmpdir:
+    orig = list(sys.path)
+    try:
+      lane_runtime.ensure_extra_site_packages(tmpdir)
+      lane_runtime.ensure_extra_site_packages(tmpdir)
+      assert sys.path.count(tmpdir) == 1
+    finally:
+      sys.path[:] = orig
+
+
+def test_lane_runner_limits_threads_conflate_and_rate():
+  text = read("selfdrive/carrot/lane_runner.py")
+  assert "ensure_extra_site_packages" in text
+  assert "intra_op_num_threads = 2" in text
+  assert "inter_op_num_threads = 1" in text
+  assert "VISION_STREAM_ROAD, True" in text
+  assert "LANE_RUNNER_HZ" in text
+  assert "rk.keep_time()" in text
+
+
+def _build_process_frame_runner():
+  src_path = os.path.join(ROOT, "selfdrive/carrot/lane_runner.py")
+  tree = ast.parse(open(src_path, encoding="utf-8").read(), filename=src_path)
+  cls_node = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "LaneRunner")
+  fn_node = next(n for n in cls_node.body if isinstance(n, ast.FunctionDef) and n.name == "process_frame")
+  try:
+    proto_mod = importlib.import_module("openpilot.selfdrive.carrot.lane_protocol")
+    obs_mod = importlib.import_module("openpilot.selfdrive.carrot.obstacle_postprocess")
+  except ModuleNotFoundError:
+    proto_mod = importlib.import_module("selfdrive.carrot.lane_protocol")
+    obs_mod = importlib.import_module("selfdrive.carrot.obstacle_postprocess")
+
+  lane_calls = []
+  sent = []
+
+  class FakeSock:
+    def sendto(self, data, addr):
+      sent.append((json.loads(data.decode("utf-8")), addr))
+
+  class FakeLaneSession:
+    def run(self, *_a, **_k):
+      lane_calls.append(1)
+      return [np.zeros((1,), dtype=np.float32)]
+
+  class FakeObsSession:
+    def run(self, *_a, **_k):
+      raise RuntimeError("obs inference boom")
+
+  fake_lanes = types.SimpleNamespace(left_solid=True, right_solid=False, left_found=True, right_found=False)
+  ns = {
+    "time": types.SimpleNamespace(monotonic=lambda: 10.0),
+    "INPUT_SIZE": 416,
+    "LANE_INFER_INTERVAL_S": 0.5,
+    "OBS_INPUT_SIZE": 320,
+    "to_input_tensor": lambda rgb, sz: np.zeros((1, 3, sz, sz), dtype=np.float32),
+    "decode": lambda preds, proto: [],
+    "select_lane_types": lambda dets: fake_lanes,
+    "ObstacleSummary": obs_mod.ObstacleSummary,
+    "to_nanodet_input": obs_mod.to_nanodet_input,
+    "decode_nanodet_output": obs_mod.decode_nanodet_output,
+    "evaluate_right_near_obstacles": obs_mod.evaluate_right_near_obstacles,
+    "build_lane_payload": proto_mod.build_lane_payload,
+    "cloudlog": types.SimpleNamespace(warning=lambda *a, **k: None),
+  }
+  exec(compile(ast.Module(body=[fn_node], type_ignores=[]), src_path, "exec"), ns)
+
+  runner = types.SimpleNamespace(
+    session=FakeLaneSession(),
+    input_name="images",
+    _split_outputs=lambda outs: (outs[0], outs[0]),
+    obs_session=FakeObsSession(),
+    obs_input_name="data",
+    sock=FakeSock(),
+    addr=("127.0.0.1", 4213),
+    _last_lanes=None,
+    _last_lane_ts=0.0,
+  )
+  return ns["process_frame"], runner, lane_calls, sent
+
+
+def test_lane_runner_isolates_obs_failure_and_throttles_lane_model():
+  process_frame, runner, lane_calls, sent = _build_process_frame_runner()
+  rgb = np.zeros((120, 160, 3), dtype=np.uint8)
+
+  # First frame at t=10.0 runs lane model even though obs_session throws
+  process_frame(runner, rgb, now=10.0)
+  assert len(lane_calls) == 1
+  assert len(sent) == 1
+  assert sent[0][0]["left_lane"] == 1
+
+  # Second frame at t=10.1 (< 0.5s interval) reuses _last_lanes without re-running lane.onnx
+  process_frame(runner, rgb, now=10.1)
+  assert len(lane_calls) == 1
+  assert len(sent) == 2
+
+  # Third frame at t=10.6 (>= 0.5s interval) triggers lane.onnx again
+  process_frame(runner, rgb, now=10.6)
+  assert len(lane_calls) == 2
+  assert len(sent) == 3

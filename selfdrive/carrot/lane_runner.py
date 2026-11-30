@@ -27,6 +27,7 @@ from openpilot.selfdrive.carrot.lane_postprocess import decode, select_lane_type
 from openpilot.selfdrive.carrot.lane_protocol import (
   LANE_UDP_HOST,
   LANE_UDP_PORT,
+  OBS_INPUT_SIZE,
   build_lane_payload,
 )
 from openpilot.selfdrive.carrot.lane_runtime import check_runtime, ensure_extra_site_packages
@@ -44,6 +45,7 @@ OBS_MODEL_PATH = os.environ.get(
 )
 INPUT_SIZE = 416
 LANE_RUNNER_HZ = float(os.environ.get("LANE_RUNNER_HZ", "2.0"))
+LANE_INFER_INTERVAL_S = float(os.environ.get("LANE_INFER_INTERVAL_S", "0.5"))
 
 
 class LaneRunner:
@@ -75,12 +77,18 @@ class LaneRunner:
     self.obs_session = None
     self.obs_input_name = None
     if obs_model_path and os.path.exists(obs_model_path):
-      self.obs_session = ort.InferenceSession(obs_model_path, sess_options=so, providers=providers)
-      self.obs_input_name = self.obs_session.get_inputs()[0].name
+      try:
+        self.obs_session = ort.InferenceSession(obs_model_path, sess_options=so, providers=providers)
+        self.obs_input_name = self.obs_session.get_inputs()[0].name
+      except Exception as e:
+        cloudlog.warning(f"lane_runner: obs model init failed: {e}")
+        self.obs_session = None
+        self.obs_input_name = None
 
     self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     self.addr = (host, port)
-    self.last_frame_ms = 0
+    self._last_lanes = None
+    self._last_lane_ts = 0.0
 
   def _split_outputs(self, outputs):
     by_name = dict(zip(self.output_names, outputs))
@@ -96,18 +104,31 @@ class LaneRunner:
           preds = out
     return preds, proto
 
-  def process_frame(self, rgb):
-    tensor = to_input_tensor(rgb, INPUT_SIZE)
-    outputs = self.session.run(None, {self.input_name: tensor})
-    preds, proto = self._split_outputs(outputs)
-    detections = decode(preds, proto)
-    lanes = select_lane_types(detections)
+  def process_frame(self, rgb, now=None):
+    ts = time.monotonic() if now is None else now
+    last_lanes = getattr(self, "_last_lanes", None)
+    last_lane_ts = getattr(self, "_last_lane_ts", 0.0)
+    if last_lanes is None or (ts - last_lane_ts) >= LANE_INFER_INTERVAL_S:
+      tensor = to_input_tensor(rgb, INPUT_SIZE)
+      outputs = self.session.run(None, {self.input_name: tensor})
+      preds, proto = self._split_outputs(outputs)
+      detections = decode(preds, proto)
+      lanes = select_lane_types(detections)
+      self._last_lanes = lanes
+      self._last_lane_ts = ts
+    else:
+      lanes = last_lanes
+
     valid = lanes.left_found or lanes.right_found
     obs = ObstacleSummary(right_near=False, min_dist_m=0.0, cls_name="", count=0)
     if self.obs_session is not None and self.obs_input_name is not None:
-      obs_tensor = to_nanodet_input(rgb, 320)
-      obs_out = self.obs_session.run(None, {self.obs_input_name: obs_tensor})[0]
-      obs = evaluate_right_near_obstacles(decode_nanodet_output(obs_out))
+      try:
+        obs_tensor = to_nanodet_input(rgb, OBS_INPUT_SIZE)
+        obs_out = self.obs_session.run(None, {self.obs_input_name: obs_tensor})[0]
+        obs = evaluate_right_near_obstacles(decode_nanodet_output(obs_out, input_size=OBS_INPUT_SIZE, orig_shape=rgb.shape))
+      except Exception as e:
+        cloudlog.warning(f"lane_runner: obs inference failed: {e}")
+        obs = ObstacleSummary(right_near=False, min_dist_m=0.0, cls_name="", count=0)
     payload = build_lane_payload(
       lanes.left_solid, lanes.right_solid, valid,
       obs_right=obs.right_near, obs_dist=obs.min_dist_m, obs_cls=obs.cls_name,
@@ -126,7 +147,6 @@ class LaneRunner:
       self.process_frame(rgb)
     except Exception as e:
       cloudlog.warning(f"lane_runner frame error: {e}")
-    self.last_frame_ms = int(time.time() * 1000)
 
   def run(self):
     from msgq.visionipc.visionipc_pyx import VisionIpcClient, VisionStreamType
@@ -135,23 +155,29 @@ class LaneRunner:
     while not client.connect(False):
       time.sleep(0.5)
 
-    rk = Ratekeeper(LANE_RUNNER_HZ, print_delay_threshold=None)
-    while True:
-      buf = client.recv()
-      if buf is None:
-        continue
-      self.process_buffer(buf)
-      rk.keep_time()
+    rk = Ratekeeper(max(0.1, LANE_RUNNER_HZ), print_delay_threshold=None)
+    try:
+      while True:
+        buf = client.recv()
+        if buf is None:
+          rk.keep_time()
+          continue
+        self.process_buffer(buf)
+        rk.keep_time()
+    finally:
+      try:
+        self.sock.close()
+      except Exception:
+        pass
 
 
 def main():
-  ok, msg = check_runtime(MODEL_PATH)
-  if not ok:
-    # P3-6: 依赖/模型缺失时驻留而非退出，避免 manager 重启风暴刷日志；
-    # 修复依赖（pip install -r requirements_lane.txt / 放置模型）后重启进程生效
+  while True:
+    ok, msg = check_runtime(MODEL_PATH)
+    if ok:
+      break
     cloudlog.warning(f"lane_runner disabled: {msg} (resident, retry after 30s)")
-    while True:
-      time.sleep(30)
+    time.sleep(30)
   LaneRunner().run()
 
 

@@ -12,9 +12,17 @@ import json
 LANE_UDP_HOST = "127.0.0.1"
 LANE_UDP_PORT = 4213
 LANE_APP_PORT = 4212  # 与原版 APK 的 laneAppPort 保持一致
+OBS_INPUT_SIZE = 320
 
 
-def build_lane_payload(left_solid, right_solid, valid, obs_right=False, obs_dist=0.0, obs_cls=""):
+def build_lane_payload(
+  left_solid: bool,
+  right_solid: bool,
+  valid: bool,
+  obs_right: bool = False,
+  obs_dist: float | None = 0.0,
+  obs_cls: str = "",
+) -> str:
   payload = {
     "resp": "lane",
     "port": LANE_APP_PORT,
@@ -24,8 +32,9 @@ def build_lane_payload(left_solid, right_solid, valid, obs_right=False, obs_dist
     "sup_lidar_l": 0,
     "sup_lidar_r": 0,
   }
-  if obs_right or obs_dist > 0 or obs_cls:
+  has_obs = bool(obs_right) or (obs_dist is not None and obs_dist > 0) or bool(obs_cls)
+  if has_obs:
     payload["obs_right"] = 1 if obs_right else 0
-    payload["obs_dist"] = round(float(obs_dist), 1)
-    payload["obs_cls"] = str(obs_cls)
+    payload["obs_dist"] = round(float(obs_dist or 0.0), 1)
+    payload["obs_cls"] = str(obs_cls or "")
   return json.dumps(payload, separators=(",", ":"))
