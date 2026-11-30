@@ -494,15 +494,39 @@ class RadarD:
   # 特征：静止 + 车道中心 + 距离几乎不变 + 持续多帧
   # ============================================================
   # ============================================================
-  # OP-01: 统一天桥/龙门架/ETC门架 过滤。
-  # 追踪器按【稳定位置】键控 (round(dRel,1), round(yRel,1))，而非 slot/tid，
-  # 解决 Hyundai 雷达 slot 复用导致 stable_count 无法累积的问题。
+  # OP-01/P1-1: 统一天桥/龙门架/ETC门架 过滤。
+  # 追踪器按【空间分桶】(2m × 0.5m) 键控，自车移动时静止目标的 dRel
+  # 逐帧递减，细粒度键每帧都变、稳定计数永不累积；桶间继承
+  # （_inherit_stable_count）保证同一物理目标跨桶连续追踪。
+  # 确认判据：连续 ≥5 帧保持 静止(vLead≈0) + 居中(|y|<1.5) + 中距(10~80m)。
   # 单一入口 _should_filter_lead() 同时接受 Track 对象或 dict lead。
   # ============================================================
   @staticmethod
   def _lead_position_key(drel, yrel):
-    """OP-01: 以位置（而非 slot）作为稳定键。1m 分辨率足够区分不同目标。"""
-    return (round(float(drel), 1), round(float(yrel), 1))
+    """OP-01/P1-1: 2m × 0.5m 空间分桶（floor 取整，同桶相邻帧同键，跨桶靠继承保持连续）。"""
+    return (int(float(drel) // 2.0), int(float(yrel) // 0.5))
+
+  def _inherit_stable_count(self, key, drel, yrel):
+    """P1-1: 在相邻 dRel 位置（±4m）查找 3 帧内活跃的同 y 桶条目并继承其
+    稳定计数与 last_frame（自车移动时静止目标会跨桶，继承保持追踪连续）。
+
+    Returns:
+      (stable_count, last_frame)：无前任时 (0, None)。
+    """
+    best = None
+    for k, v in self._overpass_tracker.items():
+      if k[1] != key[1]:
+        continue
+      if self._overpass_frame - (v.get('last_frame') or 0) > 3:
+        continue
+      if abs(v.get('last_dRel', 0.0) - drel) <= 4.0:
+        if best is None or v.get('stable_count', 0) > best[1].get('stable_count', 0):
+          best = (k, v)
+    if best is None:
+      return 0, None
+    old_k, info = best
+    del self._overpass_tracker[old_k]
+    return info.get('stable_count', 0), info.get('last_frame')
 
   def _prune_overpass_tracker(self, max_age_frames: int = 20):
     """清理超过 max_age_frames 帧未更新的天桥位置键，防止字典无限增长。"""
@@ -514,7 +538,7 @@ class RadarD:
       del self._overpass_tracker[k]
 
   def _update_overpass_tracker(self, track):
-    """OP-01: 按位置键更新天桥检测状态，返回 True 表示确认是天桥。"""
+    """OP-01/P1-1: 按分桶键更新天桥检测状态，返回 True 表示确认是天桥。"""
     key = self._lead_position_key(track.dRel, track.yRel)
     drel = track.dRel
     vrel = track.vLead
@@ -531,14 +555,15 @@ class RadarD:
         del self._overpass_tracker[key]
       return False
 
-    # 符合基本特征，开始/继续追踪（按位置键）
+    # 符合基本特征，开始/继续追踪（分桶键 + 相邻桶继承稳定计数与连续性）
     if key not in self._overpass_tracker:
+      inherited_count, inherited_last_frame = self._inherit_stable_count(key, drel, yrel)
       self._overpass_tracker[key] = {
         'first_dRel': drel,
         'last_dRel': drel,
-        'stable_count': 0,
+        'stable_count': inherited_count,
         'total_frames': 0,
-        'last_frame': None,
+        'last_frame': inherited_last_frame,  # 继承连续性：跨桶首帧不被当作断档重置
         'tid': getattr(track, 'identifier', None),  # 仅用于日志
       }
 
@@ -546,18 +571,20 @@ class RadarD:
     # 同帧幂等：避免 get_lead 与 compute_leads 在同一帧重复递增计数
     if info.get('last_frame') == self._overpass_frame:
       return info['stable_count'] >= 5
+    consecutive = (info['last_frame'] is not None
+                   and self._overpass_frame - info['last_frame'] <= 1)
     info['last_frame'] = self._overpass_frame
     info['total_frames'] += 1
 
-    # 距离变化小于 0.5m → 稳定
-    drel_change = abs(drel - info['last_dRel'])
-    if drel_change < 0.5:
+    # 连续特征帧计数：目标持续保持静止+居中+中距即累积（P1-1：不再要求
+    # dRel 逐帧几乎不变——自车移动时静止目标的 dRel 必然递减）
+    if consecutive:
       info['stable_count'] += 1
     else:
-      info['stable_count'] = 0
+      info['stable_count'] = 1
     info['last_dRel'] = drel
 
-    # 连续5帧以上距离几乎不变 → 确认天桥
+    # 连续5帧以上保持特征 → 确认天桥
     confirmed = (info['stable_count'] >= 5)
     if confirmed:
       cloudlog.warning(f"[RADAR-OVERPASS] 确认天桥 pos={key} tid={info.get('tid')} dRel={drel:.1f}m vRel={vrel:.1f} yRel={yrel:.1f}")
