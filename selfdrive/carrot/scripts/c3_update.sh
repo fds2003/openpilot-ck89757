@@ -112,6 +112,11 @@ echo "$MODEL_SHA  $MODEL_PATH" | sha256sum -c - >/dev/null || fail "模型哈希
 ok "模型校验通过"
 
 python3 -m py_compile \
+  selfdrive/controls/lib/desire_helper.py \
+  selfdrive/controls/radard.py \
+  selfdrive/controls/lib/longcontrol.py \
+  selfdrive/controls/lib/longitudinal_planner.py \
+  selfdrive/controls/lib/lane_planner_2.py \
   selfdrive/carrot/lane_runner.py \
   selfdrive/carrot/lane_postprocess.py \
   selfdrive/carrot/lane_image.py \
@@ -122,6 +127,7 @@ python3 -m py_compile \
   selfdrive/carrot/traffic_light.py \
   selfdrive/carrot/amap_navi.py \
   selfdrive/carrot/carrot_man.py \
+  selfdrive/carrot/carrot_serv.py \
   || fail "Python 语法检查失败"
 ok "Python 语法检查通过"
 
