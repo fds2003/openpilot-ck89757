@@ -38,3 +38,19 @@ class TestCustinSpecsAndInterface:
         # Check for dedicated branch
         assert "candidate == CAR.HYUNDAI_CUSTIN_1ST_GEN" in text, "interface.py MUST contain explicit candidate == CAR.HYUNDAI_CUSTIN_1ST_GEN override branch!"
         assert "ret.steerActuatorDelay = 0.15" in text, "Custin 2.0T MUST set steerActuatorDelay = 0.15 for 3.055m wheelbase lead lag!"
+
+    def test_custin_legacy_can_fingerprint_present(self):
+        """HYUNDAI_CUSTIN_1ST_GEN must have FINGERPRINTS entry so skip_fw_query still recognizes it."""
+        import ast
+        fp_path = os.path.join(C3_ROOT, "opendbc_repo", "opendbc", "car", "hyundai", "fingerprints.py")
+        tree = ast.parse(open(fp_path, encoding="utf-8").read(), filename=fp_path)
+        fp_assign = None
+        for node in tree.body:
+            if isinstance(node, ast.Assign):
+                if any(isinstance(t, ast.Name) and t.id == "FINGERPRINTS" for t in node.targets):
+                    fp_assign = node
+        assert fp_assign is not None, "hyundai/fingerprints.py must define FINGERPRINTS for skip_fw_query fallback"
+        src_seg = ast.get_source_segment(open(fp_path, encoding="utf-8").read(), fp_assign) or ""
+        assert "CAR.HYUNDAI_CUSTIN_1ST_GEN" in src_seg
+        for addr, length in ((67, 8), (68, 8), (127, 8), (832, 8), (1056, 8), (1157, 4), (1414, 3), (1470, 8)):
+            assert f"{addr}: {length}" in src_seg, f"Missing Custin CAN fingerprint entry {addr}: {length}"
