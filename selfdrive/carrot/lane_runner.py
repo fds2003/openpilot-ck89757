@@ -44,8 +44,9 @@ OBS_MODEL_PATH = os.environ.get(
   "/data/openpilot/selfdrive/carrot/models/nanodet-plus-m_320_clean.onnx",
 )
 INPUT_SIZE = 416
-LANE_RUNNER_HZ = float(os.environ.get("LANE_RUNNER_HZ", "2.0"))
-LANE_INFER_INTERVAL_S = float(os.environ.get("LANE_INFER_INTERVAL_S", "0.5"))
+LANE_RUNNER_HZ = float(os.environ.get("LANE_RUNNER_HZ", "1.0"))
+LANE_INFER_INTERVAL_S = float(os.environ.get("LANE_INFER_INTERVAL_S", "1.0"))
+OBS_SHADOW_ENABLED = os.environ.get("OBS_SHADOW_ENABLED", "0") == "1"
 
 
 class LaneRunner:
@@ -76,7 +77,7 @@ class LaneRunner:
 
     self.obs_session = None
     self.obs_input_name = None
-    if obs_model_path and os.path.exists(obs_model_path):
+    if OBS_SHADOW_ENABLED and obs_model_path and os.path.exists(obs_model_path):
       try:
         self.obs_session = ort.InferenceSession(obs_model_path, sess_options=so, providers=providers)
         self.obs_input_name = self.obs_session.get_inputs()[0].name

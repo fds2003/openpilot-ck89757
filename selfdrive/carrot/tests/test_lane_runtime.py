@@ -159,3 +159,15 @@ def test_lane_runner_isolates_obs_failure_and_throttles_lane_model():
   process_frame(runner, rgb, now=10.6)
   assert len(lane_calls) == 2
   assert len(sent) == 3
+
+
+def test_thermal_mitigation_no_redundant_lane_and_throttled_runner():
+  """Avoid running redundant legacy lane streamer alongside lane_runner and prevent 100% CPU duty cycle."""
+  pc_lines = [l.strip() for l in read("system/manager/process_config.py").splitlines() if not l.strip().startswith("#")]
+  assert not any('PythonProcess("lane", "selfdrive.carrot.lane"' in l for l in pc_lines), (
+    "Legacy lane HTTP streamer must not run onroad alongside lane_runner"
+  )
+  lr_src = read("selfdrive/carrot/lane_runner.py")
+  assert 'os.environ.get("LANE_RUNNER_HZ", "1.0")' in lr_src
+  assert 'os.environ.get("LANE_INFER_INTERVAL_S", "1.0")' in lr_src
+  assert 'OBS_SHADOW_ENABLED' in lr_src

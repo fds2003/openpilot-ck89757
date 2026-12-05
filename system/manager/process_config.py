@@ -143,7 +143,7 @@ procs = [
   #PythonProcess("auto_overtake", "selfdrive.carrot.auto_overtake", always_run),#, enabled=not PC),
   #PythonProcess("amap_navi", "selfdrive.carrot.amap_navi", always_run),  # 由 carrot_man 内嵌实例独占 UDP，避免双实例端口竞争
   #PythonProcess("lane", "selfdrive.carrot.lane", check_lane and only_onroad),
-  PythonProcess("lane", "selfdrive.carrot.lane", only_onroad),
+  #PythonProcess("lane", "selfdrive.carrot.lane", only_onroad),  # superseded by lane_runner; avoid duplicate thermal load
   PythonProcess("lane_runner", "selfdrive.carrot.lane_runner", only_onroad),
 ]
 
