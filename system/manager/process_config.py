@@ -144,7 +144,10 @@ procs = [
   #PythonProcess("amap_navi", "selfdrive.carrot.amap_navi", always_run),  # 由 carrot_man 内嵌实例独占 UDP，避免双实例端口竞争
   #PythonProcess("lane", "selfdrive.carrot.lane", check_lane and only_onroad),
   #PythonProcess("lane", "selfdrive.carrot.lane", only_onroad),  # superseded by lane_runner; avoid duplicate thermal load
-  PythonProcess("lane_runner", "selfdrive.carrot.lane_runner", only_onroad),
+  # lane_runner: 停用（2026-12-06）。实测持续 ~57% 单核（单次推理 610ms CPU），
+  # 使 SoC 达 84°C 触发风扇全速。视觉实线盲区检测不再提供，雷达/激光雷达盲区源不受影响。
+  # 恢复：取消下一行注释。
+  #PythonProcess("lane_runner", "selfdrive.carrot.lane_runner", only_onroad),
 ]
 
 managed_processes = {p.name: p for p in procs}

@@ -54,9 +54,14 @@ def test_lane_requirements_declares_onnxruntime():
   assert "onnxruntime" in text
 
 
-def test_process_config_includes_lane_runner():
-  text = read("system/manager/process_config.py")
-  assert 'PythonProcess("lane_runner", "selfdrive.carrot.lane_runner"' in text
+def test_lane_runner_disabled_for_thermal():
+  """lane_runner 持续 ~57% 单核负载（SoC 84°C、风扇全速），已从 process_config 停用。
+
+  视觉实线盲区检测不再提供；雷达/激光雷达盲区源不受影响。恢复方法：取消该行注释。
+  """
+  active = [l.strip() for l in read("system/manager/process_config.py").splitlines()
+            if not l.strip().startswith("#") and 'PythonProcess("lane_runner"' in l]
+  assert not active, "lane_runner must stay disabled while thermal mitigation is in effect"
 
 
 def test_ensure_extra_site_packages_idempotent():
