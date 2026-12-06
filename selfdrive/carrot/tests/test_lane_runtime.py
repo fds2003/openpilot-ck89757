@@ -172,7 +172,7 @@ def test_thermal_mitigation_no_redundant_lane_and_throttled_runner():
     "Legacy lane HTTP streamer must not run onroad alongside lane_runner"
   )
   lr_src = read("selfdrive/carrot/lane_runner.py")
-  assert 'os.environ.get("LANE_RUNNER_HZ", "1.0")' in lr_src
+  assert 'os.environ.get("LANE_RUNNER_HZ", "0.25")' in lr_src
   assert 'os.environ.get("LANE_INFER_INTERVAL_S", "4.0")' in lr_src, (
     "lane.onnx costs ~610ms CPU per inference and drives the SoC to 84C+; 0.25Hz keeps fan noise down."
   )

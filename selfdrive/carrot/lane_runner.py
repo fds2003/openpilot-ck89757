@@ -44,10 +44,11 @@ OBS_MODEL_PATH = os.environ.get(
   "/data/openpilot/selfdrive/carrot/models/nanodet-plus-m_320_clean.onnx",
 )
 INPUT_SIZE = 416
-LANE_RUNNER_HZ = float(os.environ.get("LANE_RUNNER_HZ", "1.0"))
+LANE_RUNNER_HZ = float(os.environ.get("LANE_RUNNER_HZ", "0.25"))
 # lane.onnx 单次推理实测 CPU 约 610ms（单线程），加上 ORT 线程开销和转换，
-# 0.5Hz 仍让一个核长期占用 ~58%，SoC 温度 84°C 以上导致风扇全速。0.25Hz
-# 把平均负载降到 ~33%；盲区实线判断延迟 4s，雷达/激光雷达盲区源不受影响。
+# 0.5Hz 仍让一个核长期占用 ~58%，SoC 温度 84°C 以上导致风扇全速。主循环与
+# 推理间隔都降到 0.25Hz，把平均负载降到 ~16%；盲区实线判断延迟 4s，
+# 雷达/激光雷达盲区源不受影响。
 LANE_INFER_INTERVAL_S = float(os.environ.get("LANE_INFER_INTERVAL_S", "4.0"))
 OBS_SHADOW_ENABLED = os.environ.get("OBS_SHADOW_ENABLED", "0") == "1"
 
@@ -123,6 +124,13 @@ class LaneRunner:
       lanes = select_lane_types(detections)
       self._last_lanes = lanes
       self._last_lane_ts = ts
+      # 诊断：确认实际推理间隔（0.25Hz 目标 = 4s）
+      if hasattr(self, "_last_infer_ts"):
+        self._infer_dt = ts - self._last_infer_ts
+      self._last_infer_ts = ts
+      self._infer_count = getattr(self, "_infer_count", 0) + 1
+      if self._infer_count % 20 == 0:
+        cloudlog.info(f"lane_runner inference: count={self._infer_count} last_interval={getattr(self, '_infer_dt', 0.0):.2f}s")
     else:
       lanes = last_lanes
 
