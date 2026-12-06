@@ -82,7 +82,9 @@ def test_lane_runner_limits_threads_conflate_and_rate():
 
 def _build_process_frame_runner():
   src_path = os.path.join(ROOT, "selfdrive/carrot/lane_runner.py")
-  tree = ast.parse(open(src_path, encoding="utf-8").read(), filename=src_path)
+  with open(src_path, encoding="utf-8") as f:
+    src_text = f.read()
+  tree = ast.parse(src_text, filename=src_path)
   cls_node = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "LaneRunner")
   fn_node = next(n for n in cls_node.body if isinstance(n, ast.FunctionDef) and n.name == "process_frame")
   try:
@@ -169,5 +171,7 @@ def test_thermal_mitigation_no_redundant_lane_and_throttled_runner():
   )
   lr_src = read("selfdrive/carrot/lane_runner.py")
   assert 'os.environ.get("LANE_RUNNER_HZ", "1.0")' in lr_src
-  assert 'os.environ.get("LANE_INFER_INTERVAL_S", "1.0")' in lr_src
+  assert 'os.environ.get("LANE_INFER_INTERVAL_S", "2.0")' in lr_src, (
+    "lane.onnx costs ~630ms per CPU inference; 1Hz keeps a core at ~63% and cooks the SoC. Default to 0.5Hz."
+  )
   assert 'OBS_SHADOW_ENABLED' in lr_src
