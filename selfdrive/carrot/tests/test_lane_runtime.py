@@ -73,7 +73,9 @@ def test_ensure_extra_site_packages_idempotent():
 def test_lane_runner_limits_threads_conflate_and_rate():
   text = read("selfdrive/carrot/lane_runner.py")
   assert "ensure_extra_site_packages" in text
-  assert "intra_op_num_threads = 2" in text
+  assert "intra_op_num_threads = 1" in text, (
+    "单线程推理 CPU 消耗最低（613ms vs 双线程 917ms）；多线程并行效率差，同步开销反而增加发热"
+  )
   assert "inter_op_num_threads = 1" in text
   assert "VISION_STREAM_ROAD, True" in text
   assert "LANE_RUNNER_HZ" in text

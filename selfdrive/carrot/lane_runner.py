@@ -66,7 +66,9 @@ class LaneRunner:
       raise FileNotFoundError(f"lane model not found: {model_path}")
 
     so = ort.SessionOptions()
-    so.intra_op_num_threads = 2
+    # 单线程的 CPU 总消耗最低（实测 613ms vs 双线程 917ms）：多线程并行效率差，
+    # 线程同步开销反而让 SoC 更热（C3 上风扇由温度驱动）。
+    so.intra_op_num_threads = 1
     so.inter_op_num_threads = 1
     so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
     available = ort.get_available_providers()
