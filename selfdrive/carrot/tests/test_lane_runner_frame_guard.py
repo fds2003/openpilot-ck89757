@@ -47,7 +47,7 @@ def test_malformed_nv12_does_not_raise():
 
 def test_process_frame_exception_does_not_raise(monkeypatch):
   r = _runner()
-  monkeypatch.setattr(lr, "nv12_to_rgb", lambda *a: [[1, 2, 3]])
+  monkeypatch.setattr(lr, "nv12_to_rgb", lambda *a, **k: [[1, 2, 3]])
 
   def boom(rgb):
     raise RuntimeError("inference failed")
@@ -59,7 +59,7 @@ def test_process_frame_exception_does_not_raise(monkeypatch):
 
 def test_happy_path_calls_process_frame(monkeypatch):
   r = _runner()
-  monkeypatch.setattr(lr, "nv12_to_rgb", lambda *a: [[1, 2, 3]])
+  monkeypatch.setattr(lr, "nv12_to_rgb", lambda *a, **k: [[1, 2, 3]])
   called = []
   r.process_frame = lambda rgb: called.append(rgb)
   r.process_buffer(_buf(data=b"\x00" * 64))
