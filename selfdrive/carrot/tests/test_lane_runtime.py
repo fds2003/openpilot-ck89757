@@ -173,7 +173,7 @@ def test_thermal_mitigation_no_redundant_lane_and_throttled_runner():
   )
   lr_src = read("selfdrive/carrot/lane_runner.py")
   assert 'os.environ.get("LANE_RUNNER_HZ", "1.0")' in lr_src
-  assert 'os.environ.get("LANE_INFER_INTERVAL_S", "2.0")' in lr_src, (
-    "lane.onnx costs ~630ms per CPU inference; 1Hz keeps a core at ~63% and cooks the SoC. Default to 0.5Hz."
+  assert 'os.environ.get("LANE_INFER_INTERVAL_S", "4.0")' in lr_src, (
+    "lane.onnx costs ~610ms CPU per inference and drives the SoC to 84C+; 0.25Hz keeps fan noise down."
   )
   assert 'OBS_SHADOW_ENABLED' in lr_src

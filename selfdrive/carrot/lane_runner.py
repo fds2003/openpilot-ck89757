@@ -45,10 +45,10 @@ OBS_MODEL_PATH = os.environ.get(
 )
 INPUT_SIZE = 416
 LANE_RUNNER_HZ = float(os.environ.get("LANE_RUNNER_HZ", "1.0"))
-# lane.onnx 单次 CPU 推理实测约 630ms。1Hz 会让一个核长期占用 ~63%，SoC 温度
-# 升至 84°C 以上导致风扇全速；0.5Hz 将负载减半，盲区车道线判断延迟增加 0.5s
-# （雷达/激光雷达盲区源不受影响）。
-LANE_INFER_INTERVAL_S = float(os.environ.get("LANE_INFER_INTERVAL_S", "2.0"))
+# lane.onnx 单次推理实测 CPU 约 610ms（单线程），加上 ORT 线程开销和转换，
+# 0.5Hz 仍让一个核长期占用 ~58%，SoC 温度 84°C 以上导致风扇全速。0.25Hz
+# 把平均负载降到 ~33%；盲区实线判断延迟 4s，雷达/激光雷达盲区源不受影响。
+LANE_INFER_INTERVAL_S = float(os.environ.get("LANE_INFER_INTERVAL_S", "4.0"))
 OBS_SHADOW_ENABLED = os.environ.get("OBS_SHADOW_ENABLED", "0") == "1"
 
 
