@@ -66,6 +66,23 @@ def test_happy_path_calls_process_frame(monkeypatch):
   assert called == [[[1, 2, 3]]]
 
 
+def test_recent_inference_skips_nv12_conversion(monkeypatch):
+  """推理间隔未到时复用上次结果，跳过约 165ms 的全分辨率 NV12 转换。"""
+  import time as _time
+
+  r = _runner()
+  r._last_lanes = types.SimpleNamespace(left_solid=False, right_solid=False, left_found=False, right_found=False)
+  r._last_lane_ts = _time.monotonic()
+  converted = []
+  monkeypatch.setattr(lr, "nv12_to_rgb", lambda *a, **k: converted.append(1) or [[1, 2, 3]])
+  called = []
+  r.process_frame = lambda rgb: called.append(rgb)
+  r.process_buffer(_buf(data=b"\x00" * 64))
+  assert converted == [], "推理间隔未到时不得做 NV12 -> RGB 转换"
+  assert called == [None], "应复用上次车道线结果直接发送"
+  assert r.last_frame_ms > 0
+
+
 def test_main_stays_resident_when_deps_missing():
   """P3-6: 依赖/模型缺失时驻留（30s 轮询），避免 manager 重启风暴刷日志。"""
   src = Path(lr.__file__).read_text(encoding="utf-8")

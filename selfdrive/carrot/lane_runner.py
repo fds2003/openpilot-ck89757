@@ -113,7 +113,7 @@ class LaneRunner:
     ts = time.monotonic() if now is None else now
     last_lanes = getattr(self, "_last_lanes", None)
     last_lane_ts = getattr(self, "_last_lane_ts", 0.0)
-    if last_lanes is None or (ts - last_lane_ts) >= LANE_INFER_INTERVAL_S:
+    if rgb is not None and (last_lanes is None or (ts - last_lane_ts) >= LANE_INFER_INTERVAL_S):
       tensor = to_input_tensor(rgb, INPUT_SIZE)
       outputs = self.session.run(None, {self.input_name: tensor})
       preds, proto = self._split_outputs(outputs)
@@ -124,9 +124,12 @@ class LaneRunner:
     else:
       lanes = last_lanes
 
+    if lanes is None:
+      return
+
     valid = lanes.left_found or lanes.right_found
     obs = ObstacleSummary(right_near=False, min_dist_m=0.0, cls_name="", count=0)
-    if self.obs_session is not None and self.obs_input_name is not None:
+    if rgb is not None and self.obs_session is not None and self.obs_input_name is not None:
       try:
         obs_tensor = to_nanodet_input(rgb, OBS_INPUT_SIZE)
         obs_out = self.obs_session.run(None, {self.obs_input_name: obs_tensor})[0]
@@ -146,10 +149,17 @@ class LaneRunner:
 
     转换与推理共用 try：畸形 NV12 buffer / 单帧推理异常只告警不外抛，
     守护进程保持存活（原先 nv12_to_rgb 在 try 外，畸形帧直接杀进程）。
+    推理间隔未到时复用上次车道线结果，跳过约 165ms 的全分辨率 NV12 转换。
     """
+    now = time.monotonic()
+    last_lanes = getattr(self, "_last_lanes", None)
+    last_lane_ts = getattr(self, "_last_lane_ts", 0.0)
     try:
-      rgb = nv12_to_rgb(buf.data, buf.width, buf.height, buf.stride)
-      self.process_frame(rgb)
+      if last_lanes is not None and (now - last_lane_ts) < LANE_INFER_INTERVAL_S:
+        self.process_frame(None)
+      else:
+        rgb = nv12_to_rgb(buf.data, buf.width, buf.height, buf.stride, target=INPUT_SIZE)
+        self.process_frame(rgb)
     except Exception as e:
       cloudlog.warning(f"lane_runner frame error: {e}")
     self.last_frame_ms = int(time.time() * 1000)

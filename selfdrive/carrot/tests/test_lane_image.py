@@ -28,6 +28,20 @@ class TestNv12ToRgb:
         rgb = nv12_to_rgb(make_nv12(16, width=4, height=4, stride=6), 4, 4, 6)
         assert rgb.shape == (4, 4, 3)
 
+    def test_downsampled_conversion_matches_full_scale(self):
+        # 全分辨率 NV12 -> RGB 约 165ms；target 先在 NV12 平面上最近邻抽样，
+        # 再做浮点色彩转换，结果需与全尺寸转换的抽样一致（允许 8bit 量化误差）。
+        w, h, stride = 64, 48, 64
+        data = make_nv12(128, width=w, height=h, stride=stride)
+        full = nv12_to_rgb(data, w, h, stride)
+        down = nv12_to_rgb(data, w, h, stride, target=16)
+        assert down.shape == (16, 16, 3)
+        assert down.dtype == np.uint8
+        ys = (np.arange(16) * h) // 16
+        xs = (np.arange(16) * w) // 16
+        expected = full[ys][:, xs].astype(np.int16)
+        assert np.abs(down.astype(np.int16) - expected).max() <= 3
+
 
 class TestInputTensor:
 
